@@ -103,6 +103,10 @@ private:
 	void UpdateShooting(const UCoralisEnemyBehaviorSettings& B);
 	void ThinkAdvance(const UCoralisEnemyBehaviorSettings& B);
 	void ThinkEngage(const UCoralisEnemyBehaviorSettings& B);
+	/** Whether the next side step is done crouched; gets down or stands up to match. */
+	bool UpdateFightCrouch(const UCoralisEnemyBehaviorSettings& B);
+	/** Stands still for the squad, crouched or not; which one is picked once per stop. */
+	void WaitForSquad(const UCoralisEnemyBehaviorSettings& B);
 	void ThinkGroupUp(const UCoralisEnemyBehaviorSettings& B);
 
 	void UpdateRush(const UCoralisEnemyBehaviorSettings& B);
@@ -176,6 +180,8 @@ private:
 	/** False while breaking contact with no cover found. */
 	bool bHeadingToCover = false;
 	int32 CoverWaits = 0;
+	double CrouchEndTime = 0.0;
+	bool bChoseWaitStance = false;
 
 	TSharedPtr<FCoralisEnemySquad> Squad;
 	bool bRushing = false;

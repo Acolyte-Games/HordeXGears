@@ -144,6 +144,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crouch", meta = (ClampMin = "10", Units = "Centimeters"))
 	float CrouchedHalfHeight = 60.f;
 
+	/**
+	 * Eye height while crouched, above the middle of the crouched capsule (cm). Used for what enemies can see of a
+	 * crouched character and where a crouched enemy looks from.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crouch", meta = (Units = "Centimeters"))
+	float CrouchedEyeHeight = 32.f;
+
 	// --- Sprint (roadie run) ---
 
 	/** Roadie run speed (cm/s). Keep it on a blendspace sample speed (jog anims are authored at 600) to avoid foot sliding. */

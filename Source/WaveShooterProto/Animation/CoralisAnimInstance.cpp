@@ -40,6 +40,7 @@ void UCoralisAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	bDodging = Move->IsDodging();
 	bRecovering = Move->IsRecovering();
 	UpdateSprintLean(DeltaSeconds);
+	UpdateCrouch(DeltaSeconds);
 	UpdateClipWarps(LocoSpeed > MoveSpeedThreshold, DeltaSeconds);
 	bLocoUseClips = LocoSpeed > MoveSpeedThreshold && !bAiming && !bSprinting && !bDodging && !bLocoFalling;
 
@@ -91,6 +92,7 @@ void UCoralisAnimInstance::UpdateMirror(bool bLeftHanded)
 	LocoCardinalAngle = FRotator::NormalizeAxis(-LocoCardinalAngle);
 	LocoBlendDirection = FRotator::NormalizeAxis(-LocoBlendDirection);
 	LastTravelDirection = FRotator::NormalizeAxis(-LastTravelDirection);
+	CrouchBlendDirection = FRotator::NormalizeAxis(-CrouchBlendDirection);
 	LocoWarpAngle = -LocoWarpAngle;
 	LocoWarpForward = -LocoWarpForward;
 	LocoWarpBack = -LocoWarpBack;
@@ -190,6 +192,31 @@ void UCoralisAnimInstance::UpdateSprintLean(float DeltaSeconds)
 	// Ease in and out (smoothstep) so the lean starts and settles softly.
 	SprintLeanAlpha = FMath::SmoothStep(0.f, 1.f, SprintLeanLinear);
 	SprintLeanBoneRoll = SprintLeanAlpha * SprintLeanDegreesPerBone;
+}
+
+void UCoralisAnimInstance::UpdateCrouch(float DeltaSeconds)
+{
+	bCrouchPose = bCrouching && !bLocoFalling && !bDodging;
+	CrouchWalkWeight = FMath::Clamp(LocoSpeed / FMath::Max(CrouchFullWalkSpeed, 1.f), 0.f, 1.f);
+	// The idle plays at its own pace; the walk keeps pace with the ground.
+	const float WalkRate = FMath::Clamp(LocoSpeed / FMath::Max(CrouchClipSpeed, 1.f), MinLocoPlayRate, MaxLocoPlayRate);
+	CrouchPlayRate = FMath::Lerp(1.f, WalkRate, CrouchWalkWeight);
+
+	if (LocoSpeed <= MoveSpeedThreshold)
+	{
+		// The last direction is held while stopping; the next start picks fresh.
+		bHadCrouchDirection = false;
+		return;
+	}
+	if (!bHadCrouchDirection)
+	{
+		CrouchBlendDirection = ClipDirection;
+		bHadCrouchDirection = true;
+		return;
+	}
+	const float Step = DirectionBlendRate * DeltaSeconds;
+	const float Delta = FMath::FindDeltaAngleDegrees(CrouchBlendDirection, ClipDirection);
+	CrouchBlendDirection = FRotator::NormalizeAxis(CrouchBlendDirection + FMath::Clamp(Delta, -Step, Step));
 }
 
 void UCoralisAnimInstance::UpdateClipWarps(bool bMoving, float DeltaSeconds)

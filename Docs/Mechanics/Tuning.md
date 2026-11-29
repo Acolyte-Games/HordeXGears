@@ -75,6 +75,7 @@ Keep this list up to date: add a line whenever something feels off, and note wha
 | Aim Turn | 900/240/20 | Facing turn while aiming, when the view is not locked. |
 | Crouch Speed | 200 | Move speed crouched. |
 | Crouched Half Height | 60 | Capsule height crouched. |
+| Crouched Eye Height | 32 cm | Eye height above the capsule's middle while crouched. Used for sight checks, by enemies too (`DA_EnemyMovement`). |
 | Sprint Speed | 600 | Roadie run speed. Keep on 600: the run animation is made for it. |
 | Sprint Acceleration | 1000 | Pick-up into the sprint. |
 | Sprint Turn | 140/60/30 | Facing turn while sprinting; low = wide, committed turns. |
@@ -190,6 +191,17 @@ already line up.
 | Sprint Lean In Time | 0.5 s | Lean forward when the roadie run starts. |
 | Sprint Lean Out Time | 0.3 s | Straighten up when it ends. |
 | Sprint Lean Degrees Per Bone | 15° | Forward bend on each of spine_01..03 (45° total). |
+
+**Coralis|Crouch** (players and enemies share this anim Blueprint)
+The legs and hips play `Animation/Crouch/BS_Crouch` (idle and 8 directions); the upper body keeps the rifle pose.
+There was no forward-right clip, so `A_Crouch_Walk_Fwd_Right` is forward-left mirrored. `BS_Crouch` samples changed
+by script are only used after the asset has been opened in its editor and saved.
+
+| Setting | Now | What it does |
+|---|---|---|
+| Crouch Blend In Time / Out Time | 0.2 s / 0.2 s | Blend into and out of the crouch pose. |
+| Crouch Clip Speed | 210 cm/s | Speed the crouch walks are made for; their play rate follows your actual speed, within Min / Max Loco Play Rate. |
+| Crouch Full Walk Speed | 100 cm/s | From this speed up the walk plays fully; below it, it blends with the crouch idle. |
 
 The anim Blueprint also has **Root Motion Mode = Ignore Root Motion** (rolls are driven by code, not the animation). Leave it.
 
@@ -430,7 +442,7 @@ Some files rise slowly after they begin. A larger Start From, nearer the loudest
 | Walk (also slow aim walking) | 0.30 to 0.38 | 0.8 to 1.0 | 90 cm |
 | Run | 0.50 to 0.60 | 0.9 to 1.1 | 105 cm |
 | Sprint | 0.70 to 0.82 | 1.3 to 1.5 | 50 cm |
-| Crouch | 1.0 | 1.0 | 105 cm |
+| Crouch | 0.2 to 0.3 | 0.7 to 0.8 | 105 cm |
 
 | Group | Now | Distance (in `Audio/Shared`) | At once (in `Audio/Shared`) |
 |---|---|---|---|
@@ -596,6 +608,8 @@ Changes to the behaviour asset apply from the next decision, also while playing.
   sprints away without shooting.
 - **In Cover:** it settles for a moment, then picks one: attack again, go and join friendlies, or wait there
   (5-10 s, then attack or join friendlies). It doesn't shoot from cover. Peeking comes with the cover system.
+- **Crouch:** enemies crouch in cover, sometimes while waiting for a friendly, and sometimes while fighting, only if
+  they can still see the target from the lower height. Any change of behaviour stands them up first.
 - A rushing enemy ignores near misses, and so does an enemy in cover that can't see its target.
 - Cover is a placeholder until there is a cover system: any reachable spot hidden from the target.
 
@@ -667,6 +681,9 @@ Distances in cm.
 | In Cover | **Cover Attack / Seek Group / Wait Weight** | 0.4 / 0.3 / 0.3 | How likely each choice is, compared with the others. With no friendly to join it attacks. |
 | In Cover | **Cover Wait Min / Max** | 5 / 10 s | Length of a wait. |
 | In Cover | Max Cover Waits | 1 | Waits allowed in one stay in cover. 0 = never waits. |
+| Crouch | Fight Crouch Chance | 0.3 | While fighting, chance at each side step to crouch. 0 = never. |
+| Crouch | Fight Crouch Time Min / Max | 2 / 4 s | How long it stays down. |
+| Crouch | Group Wait Crouch Chance | 0.5 | Chance of crouching while waiting for the squad. |
 | Flee | Flee Distance / Flee Spread Angle | 1200 / 70° | How far it runs and how far off straight away it may go. |
 | Flee | Flee Max Duration | 3.5 s | Longest it keeps running. |
 | Flee | Sprint When Fleeing | on | |

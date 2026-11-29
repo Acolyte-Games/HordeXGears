@@ -386,6 +386,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "In Cover", meta = (ClampMin = "0"))
 	int32 MaxCoverWaits = 1;
 
+	// --- Crouching ---------------------------------------------------------------------------------------------------
+
+	/**
+	 * Chance, each time a fighting enemy picks its next side step, that it crouches (it moves and shoots crouched).
+	 * Only when it can still see its target from down there. 0 = never.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crouch", meta = (ClampMin = "0", ClampMax = "1"))
+	float FightCrouchChance = 0.3f;
+
+	/** How long it stays down (random between the two); it stands up with the first side step after that. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crouch", meta = (ClampMin = "0", Units = "Seconds"))
+	float FightCrouchTimeMin = 2.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crouch", meta = (ClampMin = "0", Units = "Seconds"))
+	float FightCrouchTimeMax = 4.f;
+
+	/** Chance that it crouches while standing still waiting for its squad. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crouch", meta = (ClampMin = "0", ClampMax = "1"))
+	float GroupWaitCrouchChance = 0.5f;
+
 	// --- Running away ------------------------------------------------------------------------------------------------
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Flee", meta = (ClampMin = "0", Units = "cm"))

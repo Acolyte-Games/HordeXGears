@@ -165,6 +165,11 @@ void UCoralisMovementComponent::ApplySettings()
 	BrakingFriction = S->BrakingFriction;
 	MaxWalkSpeedCrouched = S->CrouchSpeed;
 	SetCrouchedHalfHeight(S->CrouchedHalfHeight);
+	if (CharacterOwner)
+	{
+		CharacterOwner->CrouchedEyeHeight = S->CrouchedEyeHeight;
+		CharacterOwner->RecalculateBaseEyeHeight();
+	}
 	AirControl = S->AirControl;
 }
 

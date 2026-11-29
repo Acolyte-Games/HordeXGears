@@ -510,6 +510,11 @@ void ACoralisEnemyAIController::ThinkEngage(const UCoralisEnemyBehaviorSettings&
 	}
 	NextMoveTime = Now + FMath::FRandRange(B.StrafeIntervalMin, B.StrafeIntervalMax);
 
+	// How high above the ground it will be looking from at the end of the step.
+	const float ViewHeight = UpdateFightCrouch(B)
+		? Enemy->GetCharacterMovement()->GetCrouchedHalfHeight() + Enemy->CrouchedEyeHeight
+		: B.CoverHideHeight;
+
 	const FVector ToTarget = (Target->GetActorLocation() - Enemy->GetActorLocation()).GetSafeNormal2D();
 	const FVector Side(-ToTarget.Y, ToTarget.X, 0.f);
 	const float First = FMath::RandBool() ? 1.f : -1.f;
@@ -519,12 +524,38 @@ void ACoralisEnemyAIController::ThinkEngage(const UCoralisEnemyBehaviorSettings&
 		FVector Goal;
 		// Only side steps that keep the target in sight.
 		if (ProjectToNav(Enemy->GetActorLocation() + Side * Sign * Length, Goal)
-			&& HasLineOfSight(Goal + FVector(0, 0, B.CoverHideHeight), GetTargetEyes(*Target), B)
+			&& HasLineOfSight(Goal + FVector(0, 0, ViewHeight), GetTargetEyes(*Target), B)
 			&& GoTo(Goal, B.AcceptanceRadius))
 		{
 			return;
 		}
 	}
+}
+
+bool ACoralisEnemyAIController::UpdateFightCrouch(const UCoralisEnemyBehaviorSettings& B)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	bool bCrouch = Enemy->bIsCrouched && Now < CrouchEndTime;
+	if (!bCrouch && FMath::FRand() < B.FightCrouchChance)
+	{
+		bCrouch = true;
+		CrouchEndTime = Now + FMath::FRandRange(B.FightCrouchTimeMin, B.FightCrouchTimeMax);
+	}
+	if (bCrouch)
+	{
+		// Not where getting down would take the target out of sight.
+		const float EyeAboveFeet = Enemy->GetCharacterMovement()->GetCrouchedHalfHeight() + Enemy->CrouchedEyeHeight;
+		bCrouch = HasLineOfSight(Enemy->GetNavAgentLocation() + FVector(0, 0, EyeAboveFeet), GetTargetEyes(*Target), B);
+	}
+	if (bCrouch)
+	{
+		Enemy->Crouch();
+	}
+	else
+	{
+		Enemy->UnCrouch();
+	}
+	return bCrouch;
 }
 
 void ACoralisEnemyAIController::HandleDamaged(const FCoralisDamageEvent& Damage)
@@ -644,12 +675,12 @@ bool ACoralisEnemyAIController::StartBreakContact(const UCoralisEnemyBehaviorSet
 void ACoralisEnemyAIController::EnterCover(const UCoralisEnemyBehaviorSettings& B)
 {
 	Enemy->SetSprinting(false);
+	CoverWaits = 0;
+	SetState(ECoralisEnemyState::InCover);
 	if (B.bCrouchInCover)
 	{
 		Enemy->Crouch();
 	}
-	CoverWaits = 0;
-	SetState(ECoralisEnemyState::InCover);
 	StateEndTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(B.CoverSettleMin, B.CoverSettleMax);
 }
 
@@ -760,6 +791,12 @@ void ACoralisEnemyAIController::SetState(ECoralisEnemyState NewState)
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("%s: %s"), *GetNameSafe(Enemy), *UEnum::GetValueAsString(NewState));
 		State = NewState;
+		// A crouch belongs to the state that chose it; the new one gets down again if it wants to.
+		bChoseWaitStance = false;
+		if (Enemy)
+		{
+			Enemy->UnCrouch();
+		}
 	}
 }
 
@@ -1093,18 +1130,15 @@ void ACoralisEnemyAIController::ThinkGroupUp(const UCoralisEnemyBehaviorSettings
 		return;
 	}
 
-	if (Leader == this)
+	if (Leader == this
+		|| FVector::Dist2D(Enemy->GetActorLocation(), Leader->Enemy->GetActorLocation()) <= B.GatherDistance * 0.8f)
 	{
-		StopMovement();
-		Enemy->SetSprinting(false);
+		WaitForSquad(B);
 		return;
 	}
-	if (FVector::Dist2D(Enemy->GetActorLocation(), Leader->Enemy->GetActorLocation()) <= B.GatherDistance * 0.8f)
-	{
-		StopMovement();
-		Enemy->SetSprinting(false);
-		return;
-	}
+	// Back on the way: on its feet.
+	Enemy->UnCrouch();
+	bChoseWaitStance = false;
 	FVector Goal;
 	if (ProjectToNav(Leader->Enemy->GetNavAgentLocation(), Goal)
 		&& (HasArrived() || FVector::Dist2D(Goal, MoveGoal) > B.GatherDistance * 0.5f))
@@ -1112,6 +1146,21 @@ void ACoralisEnemyAIController::ThinkGroupUp(const UCoralisEnemyBehaviorSettings
 		GoTo(Goal, B.GatherDistance * 0.5f);
 	}
 	Enemy->SetSprinting(B.bSprintToGroupUp);
+}
+
+void ACoralisEnemyAIController::WaitForSquad(const UCoralisEnemyBehaviorSettings& B)
+{
+	StopMovement();
+	Enemy->SetSprinting(false);
+	if (bChoseWaitStance)
+	{
+		return;
+	}
+	bChoseWaitStance = true;
+	if (FMath::FRand() < B.GroupWaitCrouchChance)
+	{
+		Enemy->Crouch();
+	}
 }
 
 void ACoralisEnemyAIController::LaunchSquad(const UCoralisEnemyBehaviorSettings& B)

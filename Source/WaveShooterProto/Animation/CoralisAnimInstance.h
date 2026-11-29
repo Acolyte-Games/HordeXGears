@@ -72,6 +72,22 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Locomotion")
 	bool bLocoUseClips = false;
 
+	/** Play the crouch blend space: crouched, on the ground and not rolling. */
+	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Crouch")
+	bool bCrouchPose = false;
+
+	/** Direction to feed the crouch blend space (deg, right positive): eases toward the travel direction. */
+	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Crouch")
+	float CrouchBlendDirection = 0.f;
+
+	/** How much of the crouch walk shows, 0 (idle) to 1 (walking). Feeds the blend space's second axis. */
+	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Crouch")
+	float CrouchWalkWeight = 0.f;
+
+	/** Play rate for the crouch blend space, so the feet keep pace with the actual speed. */
+	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Crouch")
+	float CrouchPlayRate = 1.f;
+
 	/** Torso twist toward the look direction (yaw, deg). Standing it covers the gap until the legs catch up. */
 	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Aim")
 	float TorsoTwistYaw = 0.f;
@@ -155,6 +171,22 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Locomotion", meta = (ClampMin = "0"))
 	float MaxLocoPlayRate = 1.5f;
 
+	/** Time to blend down into the crouch pose (s). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Crouch", meta = (ClampMin = "0", Units = "Seconds"))
+	float CrouchBlendInTime = 0.2f;
+
+	/** Time to blend back up out of the crouch pose (s). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Crouch", meta = (ClampMin = "0", Units = "Seconds"))
+	float CrouchBlendOutTime = 0.2f;
+
+	/** Ground speed the crouch walk clips are made for (cm/s); the play rate is speed / this, within the loco limits. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Crouch", meta = (ClampMin = "1", Units = "CentimetersPerSecond"))
+	float CrouchClipSpeed = 210.f;
+
+	/** Speed at which the crouch walk fully replaces the crouch idle (cm/s). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Crouch", meta = (ClampMin = "1", Units = "CentimetersPerSecond"))
+	float CrouchFullWalkSpeed = 100.f;
+
 	/** Largest torso twist toward the look direction (deg). Beyond it the legs turn (see movement Idle Torso Turn Limit). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Aim", meta = (ClampMin = "0", ClampMax = "180", Units = "Degrees"))
 	float TorsoTwistLimit = 90.f;
@@ -236,6 +268,7 @@ private:
 	void UpdateCardinal(bool bMoving);
 	void UpdateBlendDirection(bool bMoving, float DeltaSeconds);
 	void UpdateSprintLean(float DeltaSeconds);
+	void UpdateCrouch(float DeltaSeconds);
 	void UpdateClipWarps(bool bMoving, float DeltaSeconds);
 	/** Adds the held weapon's aim pose offsets to AimPitch and TorsoTwistYaw. */
 	void UpdateAimPose(const ACoralisCharacterBase& Character, float DeltaSeconds);
@@ -257,4 +290,5 @@ private:
 
 	bool bHadCardinal = false;
 	bool bHadBlendDirection = false;
+	bool bHadCrouchDirection = false;
 };
