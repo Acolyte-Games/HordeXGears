@@ -3,6 +3,9 @@
 #include "Animation/CoralisAnimInstance.h"
 
 #include "Characters/CoralisCharacterBase.h"
+#include "Combat/CoralisWeaponComponent.h"
+#include "Combat/CoralisWeaponSettings.h"
+#include "Combat/CoralisWeaponVisualSettings.h"
 #include "KismetAnimationLibrary.h"
 #include "Movement/CoralisMovementComponent.h"
 
@@ -41,12 +44,37 @@ void UCoralisAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	bLocoUseClips = LocoSpeed > MoveSpeedThreshold && !bAiming && !bSprinting && !bDodging && !bLocoFalling;
 
 	const float TwistTarget = (bSprinting || bDodging) ? 0.f : FMath::Clamp(Character->GetAimYawOffset(), -TorsoTwistLimit, TorsoTwistLimit);
-	TorsoTwistYaw = FMath::FInterpConstantTo(TorsoTwistYaw, TwistTarget, DeltaSeconds, TorsoTwistRate);
+	LookTwistYaw = FMath::FInterpConstantTo(LookTwistYaw, TwistTarget, DeltaSeconds, TorsoTwistRate);
+	TorsoTwistYaw = LookTwistYaw;
+	UpdateAimPose(*Character, DeltaSeconds);
 	LocoPlayRate = CardinalClipSpeed > 0.f ? FMath::Clamp(LocoSpeed / CardinalClipSpeed, MinLocoPlayRate, MaxLocoPlayRate) : 1.f;
 	bCanUseWeapon = Move->CanUseWeapon();
 
 	StateTags.Reset();
 	Character->GetOwnedGameplayTags(StateTags);
+}
+
+void UCoralisAnimInstance::UpdateAimPose(const ACoralisCharacterBase& Character, float DeltaSeconds)
+{
+	const UCoralisWeaponComponent* Weapon = Character.GetWeapon();
+	const UCoralisWeaponVisualSettings* Visual = Weapon && Weapon->Settings ? Weapon->Settings->Visual.Get() : nullptr;
+	if (!Visual)
+	{
+		AdsPoseAlpha = HipPoseAlpha = 0.f;
+		return;
+	}
+
+	const bool bHolding = !bSprinting && !bDodging && !Character.IsDead();
+	const float AdsTarget = bHolding && bAiming ? 1.f : 0.f;
+	const float HipTarget = bHolding && !bAiming ? 1.f : 0.f;
+	const float BlendTime = Visual->AimPoseBlendTime;
+	AdsPoseAlpha = BlendTime > 0.f ? FMath::FInterpConstantTo(AdsPoseAlpha, AdsTarget, DeltaSeconds, 1.f / BlendTime) : AdsTarget;
+	HipPoseAlpha = BlendTime > 0.f ? FMath::FInterpConstantTo(HipPoseAlpha, HipTarget, DeltaSeconds, 1.f / BlendTime) : HipTarget;
+
+	AimPitch += Visual->AdsPitchOffset * AdsPoseAlpha + Visual->HipPitchOffset * HipPoseAlpha;
+	// The graph turns the torso after mirroring the pose, so the side has to be flipped here.
+	const float Yaw = Visual->AdsYawOffset * AdsPoseAlpha + Visual->HipYawOffset * HipPoseAlpha;
+	TorsoTwistYaw += bMirrorPose ? -Yaw : Yaw;
 }
 
 void UCoralisAnimInstance::UpdateMirror(bool bLeftHanded)
