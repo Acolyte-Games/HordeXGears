@@ -2,8 +2,10 @@
 
 #include "Combat/CoralisWeaponComponent.h"
 
+#include "Building/CoralisBuildable.h"
 #include "Characters/CoralisCharacterBase.h"
 #include "Combat/CoralisHealthComponent.h"
+#include "Combat/CoralisShooter.h"
 #include "Combat/CoralisWeaponSettings.h"
 #include "Combat/CoralisWeaponVisualComponent.h"
 #include "Combat/CoralisWeaponVisualSettings.h"
@@ -25,6 +27,13 @@ namespace
 		TEXT("Shows heat, phase and buff of every Coralis weapon in this world on screen, and logs shot results."));
 
 	DEFINE_LOG_CATEGORY_STATIC(LogCoralisWeapon, Log, All);
+
+	// Two sides for now: players with what they have built, and every other pawn.
+	bool IsOnPlayerSide(const AActor* Actor)
+	{
+		const APawn* Pawn = Cast<APawn>(Actor);
+		return Pawn ? Pawn->IsPlayerControlled() : Cast<ACoralisBuildable>(Actor) != nullptr;
+	}
 
 #if !UE_BUILD_SHIPPING
 	UCoralisWeaponComponent* FindLocalWeapon(const UWorld* World)
@@ -272,7 +281,11 @@ void UCoralisWeaponComponent::GetShotView(FVector& OutOrigin, FVector& OutDirect
 	FRotator ViewRotation = GetOwner()->GetActorRotation();
 	OutOrigin = GetOwner()->GetActorLocation();
 	const APawn* Pawn = Cast<APawn>(GetOwner());
-	if (Pawn && Pawn->GetController())
+	if (const ICoralisShooter* Shooter = Cast<ICoralisShooter>(GetOwner()))
+	{
+		Shooter->GetShooterView(OutOrigin, ViewRotation);
+	}
+	else if (Pawn && Pawn->GetController())
 	{
 		Pawn->GetController()->GetPlayerViewPoint(OutOrigin, ViewRotation);
 	}
@@ -282,6 +295,10 @@ void UCoralisWeaponComponent::GetShotView(FVector& OutOrigin, FVector& OutDirect
 
 FVector UCoralisWeaponComponent::GetMuzzleLocation(const FVector& AimDirection) const
 {
+	if (const ICoralisShooter* Shooter = Cast<ICoralisShooter>(GetOwner()))
+	{
+		return Shooter->GetShooterMuzzle();
+	}
 	const FRotator YawOnly(0.f, AimDirection.Rotation().Yaw, 0.f);
 	FVector Offset = Settings->MuzzleOffset;
 	const ACoralisCharacterBase* Character = Cast<ACoralisCharacterBase>(GetOwner());
@@ -336,21 +353,34 @@ void UCoralisWeaponComponent::ResolveShot(const FVector& Origin, const FVector& 
 		return;
 	}
 	const APawn* TargetPawn = Cast<APawn>(Target);
-	const APawn* Shooter = Cast<APawn>(GetOwner());
-	// Two sides for now: player controlled pawns and every other pawn.
-	if (!Settings->bFriendlyFire && TargetPawn && Shooter && TargetPawn->IsPlayerControlled() == Shooter->IsPlayerControlled())
+	const APawn* ShooterPawn = Cast<APawn>(GetOwner());
+	if (const ACoralisBuildable* TargetPiece = Cast<ACoralisBuildable>(Target))
 	{
-		return;
+		// Each piece decides for itself who can damage it.
+		if (!TargetPiece->CanBeDamagedBy(GetOwner()))
+		{
+			return;
+		}
+	}
+	else if (TargetPawn && IsOnPlayerSide(Target) == IsOnPlayerSide(GetOwner()))
+	{
+		// A built weapon never hurts players, whatever its settings say.
+		if (!Settings->bFriendlyFire || Cast<ACoralisBuildable>(GetOwner()))
+		{
+			return;
+		}
 	}
 
-	AController* ShooterController = Shooter ? Shooter->GetController() : nullptr;
+	const ICoralisShooter* Shooter = Cast<ICoralisShooter>(GetOwner());
+	AController* ShooterController = Shooter ? Shooter->GetShooterController()
+		: (ShooterPawn ? ShooterPawn->GetController() : nullptr);
 	const float Damage = Settings->Damage * (bBuffed ? Settings->BuffDamageMultiplier : 1.f);
 
 	if (UCoralisHealthComponent* Health = Target->FindComponentByClass<UCoralisHealthComponent>())
 	{
 		const bool bWasDepleted = Health->IsDepleted();
 		ECoralisHitZone Zone = ECoralisHitZone::Body;
-		const float Taken = Health->ApplyHit(Damage, Hit, ShooterController, Zone);
+		const float Taken = Health->ApplyHit(Damage, Hit, ShooterController, Zone, GetOwner());
 		if (CVarShowWeaponDebug.GetValueOnGameThread())
 		{
 			UE_LOG(LogCoralisWeapon, Log, TEXT("Hit %s bone %s zone %s damage %.2f%s health %.2f"), *Target->GetName(),

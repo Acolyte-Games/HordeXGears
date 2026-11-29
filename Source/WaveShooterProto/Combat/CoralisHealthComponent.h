@@ -97,12 +97,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Coralis|Health")
 	AController* GetLastInstigator() const { return LastInstigator.Get(); }
 
+	/** Server only: what did the latest damage: the shooter's actor, such as a character or a turret. May be unset. */
+	UFUNCTION(BlueprintPure, Category = "Coralis|Health")
+	AActor* GetLastCauser() const { return LastCauser.Get(); }
+
 	/**
 	 * Server only. Applies BaseDamage scaled by the zone that Hit landed on.
 	 * Returns the damage actually taken (0 when already depleted).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Coralis|Health")
-	float ApplyHit(float BaseDamage, const FHitResult& Hit, AController* InstigatorController, ECoralisHitZone& OutZone);
+	float ApplyHit(float BaseDamage, const FHitResult& Hit, AController* InstigatorController, ECoralisHitZone& OutZone, AActor* Causer = nullptr);
 
 	/** Server only. Back to full health. */
 	UFUNCTION(BlueprintCallable, Category = "Coralis|Health")
@@ -131,6 +135,7 @@ private:
 	void ServerDebugDamage(float Amount);
 
 	TWeakObjectPtr<AController> LastInstigator;
+	TWeakObjectPtr<AActor> LastCauser;
 
 	/** Server: world time at which regeneration may start. */
 	double RegenStartTime = 0.0;
@@ -144,6 +149,6 @@ private:
 	UFUNCTION()
 	void HandleAnyDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser);
 
-	float TakeHealth(float Amount, ECoralisHitZone Zone, const FVector& Location, AController* InstigatorController);
+	float TakeHealth(float Amount, ECoralisHitZone Zone, const FVector& Location, AController* InstigatorController, AActor* Causer);
 	void SetUpMeshTraces();
 };

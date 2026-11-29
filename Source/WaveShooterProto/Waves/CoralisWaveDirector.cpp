@@ -102,6 +102,7 @@ void ACoralisWaveDirector::StartWaves()
 	RemoveAllEnemies();
 	bSquadWasAlive = false;
 	BeginCountdown(1, GetSettings().FirstWaveDelay);
+	OnRunStarted.Broadcast();
 }
 
 void ACoralisWaveDirector::RestartRun()
@@ -296,6 +297,7 @@ void ACoralisWaveDirector::TickFighting(double Now)
 	}
 	if (Remaining == 0)
 	{
+		OnWaveCleared.Broadcast(WaveState.Wave);
 		if (S.bRespawnDeadAtWaveEnd)
 		{
 			RespawnPlayers(true);

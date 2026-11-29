@@ -78,6 +78,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Actions")
 	TObjectPtr<UInputAction> InvertMouseLookAction;
 
+	/** Press to enter or leave build mode. In build mode, fire places the piece and aim leaves. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Actions|Building")
+	TObjectPtr<UInputAction> BuildToggleAction;
+
+	/** In build mode, picks a piece: the first action picks the first entry of the build menu, and so on. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Actions|Building")
+	TArray<TObjectPtr<UInputAction>> BuildSelectActions;
+
+	/** Axis1D. In build mode, positive picks the next piece, negative the previous one. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Actions|Building")
+	TObjectPtr<UInputAction> BuildCycleAction;
+
+	/** Axis1D. In build mode, turns the piece one step clockwise (positive) or back (negative). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Actions|Building")
+	TObjectPtr<UInputAction> BuildRotateAction;
+
 	/** Mouse look: degrees per unit of mouse delta. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look", meta = (ClampMin = "0"))
 	float MouseDegreesPerUnit = 1.5f;

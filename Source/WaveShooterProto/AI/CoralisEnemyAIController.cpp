@@ -5,6 +5,8 @@
 #include "AI/CoralisEnemyBehaviorSettings.h"
 #include "AI/CoralisEnemyCharacter.h"
 #include "AI/CoralisEnemySquad.h"
+#include "Building/CoralisBuildable.h"
+#include "Building/CoralisBuildableData.h"
 #include "Combat/CoralisWeaponComponent.h"
 #include "Combat/CoralisWeaponSettings.h"
 #include "DrawDebugHelpers.h"
@@ -31,6 +33,42 @@ namespace
 	/** Nearest cover spots checked for a real path. */
 	constexpr int32 CoverPathChecks = 6;
 
+	// What an enemy can be after: a player's character or a built piece.
+
+	bool IsLivingTarget(const AActor* Actor)
+	{
+		if (const ACoralisBuildable* Piece = Cast<ACoralisBuildable>(Actor))
+		{
+			return Piece->IsAlive();
+		}
+		const ACoralisCharacterBase* Character = Cast<ACoralisCharacterBase>(Actor);
+		return Character && !Character->IsDead();
+	}
+
+	/** The middle of it: what distances are measured to. */
+	FVector GetTargetPoint(const AActor& Actor)
+	{
+		const ACoralisBuildable* Piece = Cast<ACoralisBuildable>(&Actor);
+		return Piece ? Piece->GetAimLocation() : Actor.GetActorLocation();
+	}
+
+	/** Where it is looked at, and looks from. */
+	FVector GetTargetEyes(const AActor& Actor)
+	{
+		if (const ACoralisBuildable* Piece = Cast<ACoralisBuildable>(&Actor))
+		{
+			return Piece->GetViewLocation();
+		}
+		const APawn* Pawn = Cast<APawn>(&Actor);
+		return Pawn ? Pawn->GetPawnViewLocation() : Actor.GetActorLocation();
+	}
+
+	bool IsDecoy(const AActor* Actor)
+	{
+		const ACoralisBuildable* Piece = Cast<ACoralisBuildable>(Actor);
+		return Piece && Piece->GetData() && Piece->GetData()->EnemyInterest == ECoralisEnemyInterest::Decoy;
+	}
+
 #if !UE_BUILD_SHIPPING
 	FAutoConsoleCommandWithWorldAndArgs CmdKillEnemies(
 		TEXT("Coralis.Enemy.KillAll"), TEXT("Server: kills every enemy."),
@@ -54,6 +92,11 @@ ACoralisEnemyAIController::ACoralisEnemyAIController()
 }
 
 APawn* ACoralisEnemyAIController::GetTargetPawn() const
+{
+	return Cast<APawn>(Target.Get());
+}
+
+AActor* ACoralisEnemyAIController::GetTargetActor() const
 {
 	return Target.Get();
 }
@@ -130,7 +173,7 @@ void ACoralisEnemyAIController::Tick(float DeltaSeconds)
 		}
 		if (Target.IsValid())
 		{
-			DrawDebugLine(GetWorld(), Enemy->GetPawnViewLocation(), Target->GetActorLocation(), bSeesTarget ? FColor::Red : FColor::Silver);
+			DrawDebugLine(GetWorld(), Enemy->GetPawnViewLocation(), GetTargetPoint(*Target), bSeesTarget ? FColor::Red : FColor::Silver);
 		}
 	}
 #endif
@@ -138,61 +181,142 @@ void ACoralisEnemyAIController::Tick(float DeltaSeconds)
 
 // --- Decisions -------------------------------------------------------------------------------------------------------
 
+void ACoralisEnemyAIController::SetTarget(AActor* NewTarget)
+{
+	if (Target.Get() != NewTarget || !NewTarget)
+	{
+		Target = NewTarget;
+		bSeesTarget = false;
+	}
+}
+
+ACoralisBuildable* ACoralisEnemyAIController::FindDecoy() const
+{
+	ACoralisBuildable* Best = nullptr;
+	float BestDistance = TNumericLimits<float>::Max();
+	for (TActorIterator<ACoralisBuildable> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsAlive() || !IsDecoy(*It))
+		{
+			continue;
+		}
+		const float Distance = FVector::Dist(Enemy->GetActorLocation(), It->GetAimLocation());
+		if (Distance <= It->GetData()->EnemyInterestRange && Distance < BestDistance)
+		{
+			Best = *It;
+			BestDistance = Distance;
+		}
+	}
+	return Best;
+}
+
 void ACoralisEnemyAIController::UpdateTarget(const UCoralisEnemyBehaviorSettings& B)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (B.bSquadSharesTarget && IsSquadFollower())
-	{
-		ACoralisCharacterBase* Shared = GetSquadLeader()->Target.Get();
-		if (Shared && !Shared->IsDead())
-		{
-			if (Target.Get() != Shared)
-			{
-				Target = Shared;
-				bSeesTarget = false;
-			}
-			return;
-		}
-	}
-	ACoralisCharacterBase* Best = nullptr;
-	float BestScore = TNumericLimits<float>::Max();
-	ACoralisCharacterBase* Current = Target.Get();
-	float CurrentScore = TNumericLimits<float>::Max();
+	const FVector Self = Enemy->GetActorLocation();
+	AActor* Current = IsLivingTarget(Target.Get()) ? Target.Get() : nullptr;
+
+	TArray<AActor*, TInlineAllocator<16>> Candidates;
+	float NearestPlayer = TNumericLimits<float>::Max();
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		const APlayerController* PC = It->Get();
 		ACoralisCharacterBase* Player = PC ? Cast<ACoralisCharacterBase>(PC->GetPawn()) : nullptr;
-		if (!Player || Player->IsDead())
+		if (!IsLivingTarget(Player))
 		{
 			continue;
 		}
-		float Score = FVector::Dist(Enemy->GetActorLocation(), Player->GetActorLocation());
-		if (LastAttacker.Get() == PC && Now - LastAttackedTime <= B.AttackerMemory)
+		Candidates.Add(Player);
+		NearestPlayer = FMath::Min(NearestPlayer, static_cast<float>(FVector::Dist(Self, Player->GetActorLocation())));
+	}
+
+	// A decoy draws an enemy unless a player is closer to that enemy than the decoy is. Every enemy judges that for itself.
+	if (B.bTargetsBuildables)
+	{
+		if (ACoralisBuildable* Decoy = FindDecoy())
+		{
+			const float Distance = FVector::Dist(Self, Decoy->GetAimLocation());
+			// The margin keeps it from flickering when both are about as far.
+			const float Margin = Decoy->GetData()->DecoySwitchMargin;
+			if (NearestPlayer >= Distance + (Current == Decoy ? -Margin : Margin))
+			{
+				SetTarget(Decoy);
+				return;
+			}
+		}
+	}
+
+	if (B.bSquadSharesTarget && IsSquadFollower())
+	{
+		AActor* Shared = GetSquadLeader()->Target.Get();
+		if (IsLivingTarget(Shared) && !IsDecoy(Shared))
+		{
+			SetTarget(Shared);
+			return;
+		}
+	}
+
+	const bool bRemembersAttacker = Now - LastAttackedTime <= B.AttackerMemory;
+	if (B.bTargetsBuildables)
+	{
+		for (TActorIterator<ACoralisBuildable> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsAlive() || It->GetData()->EnemyInterest != ECoralisEnemyInterest::Target)
+			{
+				continue;
+			}
+			// One that shoots at it is noticed from any distance.
+			if (FVector::Dist(Self, It->GetAimLocation()) <= It->GetData()->EnemyInterestRange
+				|| (bRemembersAttacker && LastAttacker.Get() == *It))
+			{
+				Candidates.Add(*It);
+			}
+		}
+	}
+
+	AActor* Best = nullptr;
+	float BestScore = TNumericLimits<float>::Max();
+	float CurrentScore = TNumericLimits<float>::Max();
+	for (AActor* Candidate : Candidates)
+	{
+		float Score = FVector::Dist(Self, GetTargetPoint(*Candidate));
+		if (const ACoralisBuildable* Piece = Cast<ACoralisBuildable>(Candidate))
+		{
+			Score += Piece->GetData()->EnemyDistanceOffset;
+		}
+		if (bRemembersAttacker && LastAttacker.Get() == Candidate)
 		{
 			Score -= B.AttackerPriorityDistance;
 		}
-		if (Player == Current)
+		if (Candidate == Current)
 		{
 			CurrentScore = Score;
 		}
 		if (Score < BestScore)
 		{
-			Best = Player;
+			Best = Candidate;
 			BestScore = Score;
 		}
 	}
 	// Keeps the current target unless another is clearly better (or the current one is gone).
 	const bool bKeep = Current && CurrentScore < TNumericLimits<float>::Max() && BestScore > CurrentScore - B.SwitchDistanceAdvantage;
-	if (!bKeep && Best != Current)
+	if (!bKeep || !Best)
 	{
-		Target = Best;
-		bSeesTarget = false;
+		SetTarget(Best);
 	}
-	else if (!Best)
+}
+
+FVector ACoralisEnemyAIController::GetTargetMoveGoal() const
+{
+	const ACoralisBuildable* Piece = Cast<ACoralisBuildable>(Target.Get());
+	if (!Piece)
 	{
-		Target = nullptr;
-		bSeesTarget = false;
+		return Target->GetActorLocation();
 	}
+	// A piece cuts the walkable ground from under itself, so head for the ground beside it, on this side.
+	const FVector Size = Piece->GetPieceSize();
+	const float Reach = 0.5f * FVector2D(Size.X, Size.Y).Size() + Enemy->GetSimpleCollisionRadius();
+	return Piece->GetActorLocation() + (Enemy->GetActorLocation() - Piece->GetActorLocation()).GetSafeNormal2D() * Reach;
 }
 
 void ACoralisEnemyAIController::Think(const UCoralisEnemyBehaviorSettings& B)
@@ -212,7 +336,7 @@ void ACoralisEnemyAIController::Think(const UCoralisEnemyBehaviorSettings& B)
 		return;
 	}
 
-	const bool bSees = HasLineOfSight(Enemy->GetPawnViewLocation(), Target->GetPawnViewLocation(), B);
+	const bool bSees = HasLineOfSight(Enemy->GetPawnViewLocation(), GetTargetEyes(*Target), B);
 	if (bSees)
 	{
 		if (!bSeesTarget)
@@ -353,7 +477,7 @@ void ACoralisEnemyAIController::ThinkAdvance(const UCoralisEnemyBehaviorSettings
 	}
 	// Round walls: head for the target itself.
 	FVector Goal;
-	if (ProjectToNav(TargetLocation, Goal))
+	if (ProjectToNav(GetTargetMoveGoal(), Goal))
 	{
 		GoTo(Goal, B.AcceptanceRadius);
 	}
@@ -395,7 +519,7 @@ void ACoralisEnemyAIController::ThinkEngage(const UCoralisEnemyBehaviorSettings&
 		FVector Goal;
 		// Only side steps that keep the target in sight.
 		if (ProjectToNav(Enemy->GetActorLocation() + Side * Sign * Length, Goal)
-			&& HasLineOfSight(Goal + FVector(0, 0, B.CoverHideHeight), Target->GetPawnViewLocation(), B)
+			&& HasLineOfSight(Goal + FVector(0, 0, B.CoverHideHeight), GetTargetEyes(*Target), B)
 			&& GoTo(Goal, B.AcceptanceRadius))
 		{
 			return;
@@ -411,7 +535,14 @@ void ACoralisEnemyAIController::HandleDamaged(const FCoralisDamageEvent& Damage)
 	}
 	const UCoralisEnemyBehaviorSettings& B = Enemy->GetBehavior();
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (AController* Attacker = Enemy->GetHealthComponent()->GetLastInstigator())
+	// What did it: a player's character or a turret. Otherwise whoever is behind it.
+	AActor* Attacker = Enemy->GetHealthComponent()->GetLastCauser();
+	if (!Attacker || !(Attacker->IsA<APawn>() || Attacker->IsA<ACoralisBuildable>()))
+	{
+		const AController* Blamed = Enemy->GetHealthComponent()->GetLastInstigator();
+		Attacker = Blamed ? Blamed->GetPawn() : nullptr;
+	}
+	if (Attacker)
 	{
 		LastAttacker = Attacker;
 		LastAttackedTime = Now;
@@ -468,7 +599,7 @@ void ACoralisEnemyAIController::HandleServerShot(const UCoralisWeaponComponent& 
 		return;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
-	LastAttacker = Shooter->GetController();
+	LastAttacker = Weapon.GetOwner();
 	LastAttackedTime = Now;
 
 	// Hidden in cover it stays put; seen there, the cover is no good any more.
@@ -556,8 +687,8 @@ bool ACoralisEnemyAIController::FindCover(const UCoralisEnemyBehaviorSettings& B
 	}
 	const FVector Self = Enemy->GetActorLocation();
 	const FVector Feet = Enemy->GetNavAgentLocation();
-	const FVector TargetLocation = Target->GetActorLocation();
-	const FVector TargetEyes = Target->GetPawnViewLocation();
+	const FVector TargetLocation = GetTargetPoint(*Target);
+	const FVector TargetEyes = GetTargetEyes(*Target);
 	const float StartAngle = FMath::FRandRange(0.f, 360.f);
 
 	TArray<TPair<float, FVector>> Spots;
@@ -866,7 +997,7 @@ ACoralisEnemyAIController* ACoralisEnemyAIController::FindSquadMate(const UCoral
 		}
 		const float Distance = FVector::Dist(Self, It->GetActorLocation());
 		if (Distance >= BestDistance
-			|| FVector::Dist(It->GetActorLocation(), Target->GetActorLocation()) > OwnTargetDistance + B.GroupUpMaxBacktrack)
+			|| FVector::Dist(It->GetActorLocation(), GetTargetPoint(*Target)) > OwnTargetDistance + B.GroupUpMaxBacktrack)
 		{
 			continue;
 		}
@@ -1031,7 +1162,9 @@ void ACoralisEnemyAIController::UpdateControlRotation(float DeltaTime, bool bUpd
 			const float Error = State == ECoralisEnemyState::MoveToCover ? B.BreakContactAimErrorDegrees : B.AimErrorDegrees;
 			AimError = FRotator(FMath::FRandRange(-Error, Error), FMath::FRandRange(-Error, Error), 0.f);
 		}
-		const FVector AimPoint = Target->GetActorLocation() + FVector(0, 0, B.AimHeightOffset);
+		// The height offset is for aiming at a body; a built piece is aimed at in its middle.
+		const FVector AimPoint = Target->IsA<APawn>() ? Target->GetActorLocation() + FVector(0, 0, B.AimHeightOffset)
+			: GetTargetPoint(*Target);
 		Wanted = (AimPoint - Enemy->GetPawnViewLocation()).Rotation() + AimError;
 	}
 	else if (Velocity.SizeSquared2D() > 1.f)
@@ -1047,14 +1180,14 @@ void ACoralisEnemyAIController::UpdateShooting(const UCoralisEnemyBehaviorSettin
 	const UCoralisMovementComponent* Move = Enemy->GetCoralisMovement();
 	const double Now = GetWorld()->GetTimeSeconds();
 
-	bool bMayShoot = B.bCanShoot && Weapon->Settings && Target.IsValid() && !Target->IsDead() && bSeesTarget
+	bool bMayShoot = B.bCanShoot && Weapon->Settings && IsLivingTarget(Target.Get()) && bSeesTarget
 		&& (State == ECoralisEnemyState::Advance || State == ECoralisEnemyState::Engage || State == ECoralisEnemyState::GroupUp
 			|| (State == ECoralisEnemyState::MoveToCover && B.bShootWhileBreakingContact))
 		&& Move && Move->CanUseWeapon() && !Move->IsSprinting()
 		&& Now - SeenSinceTime >= B.ReactionTime && DistanceToTarget() <= B.FireRange;
 	if (bMayShoot)
 	{
-		const FVector ToTarget = (Target->GetActorLocation() - Enemy->GetPawnViewLocation()).GetSafeNormal();
+		const FVector ToTarget = (GetTargetPoint(*Target) - Enemy->GetPawnViewLocation()).GetSafeNormal();
 		bMayShoot = FVector::DotProduct(GetControlRotation().Vector(), ToTarget) >= FMath::Cos(FMath::DegreesToRadians(B.FireAngleTolerance));
 	}
 
@@ -1115,5 +1248,5 @@ bool ACoralisEnemyAIController::ProjectToNav(const FVector& Point, FVector& Out)
 
 float ACoralisEnemyAIController::DistanceToTarget() const
 {
-	return Target.IsValid() ? FVector::Dist(Enemy->GetActorLocation(), Target->GetActorLocation()) : TNumericLimits<float>::Max();
+	return Target.IsValid() ? FVector::Dist(Enemy->GetActorLocation(), GetTargetPoint(*Target)) : TNumericLimits<float>::Max();
 }

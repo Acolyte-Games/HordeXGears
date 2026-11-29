@@ -132,19 +132,19 @@ ECoralisHitZone UCoralisHealthComponent::ResolveHitZone(const FHitResult& Hit, f
 	return ECoralisHitZone::Body;
 }
 
-float UCoralisHealthComponent::ApplyHit(float BaseDamage, const FHitResult& Hit, AController* InstigatorController, ECoralisHitZone& OutZone)
+float UCoralisHealthComponent::ApplyHit(float BaseDamage, const FHitResult& Hit, AController* InstigatorController, ECoralisHitZone& OutZone, AActor* Causer)
 {
 	float Multiplier = 1.f;
 	OutZone = ResolveHitZone(Hit, Multiplier);
-	return TakeHealth(BaseDamage * Multiplier, OutZone, Hit.ImpactPoint, InstigatorController);
+	return TakeHealth(BaseDamage * Multiplier, OutZone, Hit.ImpactPoint, InstigatorController, Causer);
 }
 
 void UCoralisHealthComponent::HandleAnyDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser)
 {
-	TakeHealth(Damage, ECoralisHitZone::Body, DamagedActor ? DamagedActor->GetActorLocation() : FVector::ZeroVector, InstigatedBy);
+	TakeHealth(Damage, ECoralisHitZone::Body, DamagedActor ? DamagedActor->GetActorLocation() : FVector::ZeroVector, InstigatedBy, DamageCauser);
 }
 
-float UCoralisHealthComponent::TakeHealth(float Amount, ECoralisHitZone Zone, const FVector& Location, AController* InstigatorController)
+float UCoralisHealthComponent::TakeHealth(float Amount, ECoralisHitZone Zone, const FVector& Location, AController* InstigatorController, AActor* Causer)
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority() || bInvulnerable || Amount <= 0.f || IsDepleted())
 	{
@@ -157,6 +157,7 @@ float UCoralisHealthComponent::TakeHealth(float Amount, ECoralisHitZone Zone, co
 	LastDamage.Location = Location;
 	++LastDamage.Count;
 	LastInstigator = InstigatorController;
+	LastCauser = Causer;
 	if (RegenRate > 0.f && GetWorld())
 	{
 		RegenStartTime = GetWorld()->GetTimeSeconds() + RegenDelay;
@@ -196,7 +197,7 @@ void UCoralisHealthComponent::DebugDamage(float Amount)
 	}
 	if (GetOwner()->HasAuthority())
 	{
-		TakeHealth(Amount, ECoralisHitZone::Body, GetOwner()->GetActorLocation(), nullptr);
+		TakeHealth(Amount, ECoralisHitZone::Body, GetOwner()->GetActorLocation(), nullptr, nullptr);
 	}
 	else
 	{

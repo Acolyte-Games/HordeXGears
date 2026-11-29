@@ -79,8 +79,8 @@ void UCoralisWeaponAudioComponent::EndPlay(const EEndPlayReason::Type EndPlayRea
 
 UCoralisWeaponComponent* UCoralisWeaponAudioComponent::GetWeapon() const
 {
-	const ACoralisCharacterBase* Character = Cast<ACoralisCharacterBase>(GetOwner());
-	return Character ? Character->GetWeapon() : nullptr;
+	// Looked up on whatever carries it: a character or a turret.
+	return GetOwner() ? GetOwner()->FindComponentByClass<UCoralisWeaponComponent>() : nullptr;
 }
 
 const UCoralisWeaponSoundSet* UCoralisWeaponAudioComponent::GetSoundSet() const

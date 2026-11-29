@@ -7,6 +7,8 @@
 #include "CoralisPlayerCharacter.generated.h"
 
 class UCameraComponent;
+class UCoralisBuildComponent;
+class UCoralisBuildHUDComponent;
 class UCoralisCameraRigComponent;
 class UCoralisHealthHUDComponent;
 class UCoralisWaveHUDComponent;
@@ -81,6 +83,14 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Coralis|HUD")
 	TObjectPtr<UCoralisWaveHUDComponent> WaveHUD;
 
+	/** Build mode: picking, previewing and placing pieces. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Coralis|Building")
+	TObjectPtr<UCoralisBuildComponent> Building;
+
+	/** Credits, build menu and the health bars over pieces, for the local player. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Coralis|HUD")
+	TObjectPtr<UCoralisBuildHUDComponent> BuildHUD;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Coralis|Input")
 	TObjectPtr<UCoralisInputConfig> InputConfig;
 
@@ -106,6 +116,10 @@ private:
 	void OnVent(const FInputActionValue& Value);
 	void OnShoulderSwap(const FInputActionValue& Value);
 	void OnInvertMouseLook(const FInputActionValue& Value);
+	void OnBuildToggle(const FInputActionValue& Value);
+	void OnBuildSelect(const FInputActionValue& Value, int32 Index);
+	void OnBuildCycle(const FInputActionValue& Value);
+	void OnBuildRotate(const FInputActionValue& Value);
 
 	void AddLook(float YawDegrees, float PitchDegrees);
 

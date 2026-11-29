@@ -7,7 +7,7 @@
 #include "Combat/CoralisHealthComponent.h"
 #include "CoralisEnemyAIController.generated.h"
 
-class ACoralisCharacterBase;
+class ACoralisBuildable;
 class ACoralisEnemyCharacter;
 class UCoralisEnemyBehaviorSettings;
 class UCoralisWeaponComponent;
@@ -67,8 +67,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Coralis|AI")
 	ECoralisEnemyState GetState() const { return State; }
 
+	/** The player it is after; null when it is after something built, or nothing. */
 	UFUNCTION(BlueprintPure, Category = "Coralis|AI")
 	APawn* GetTargetPawn() const;
+
+	/** Whatever it is after: a player, a turret or a decoy. */
+	UFUNCTION(BlueprintPure, Category = "Coralis|AI")
+	AActor* GetTargetActor() const;
 
 	/** Where it is heading (valid while it moves somewhere). */
 	UFUNCTION(BlueprintPure, Category = "Coralis|AI")
@@ -90,6 +95,11 @@ private:
 
 	void Think(const UCoralisEnemyBehaviorSettings& B);
 	void UpdateTarget(const UCoralisEnemyBehaviorSettings& B);
+	/** The nearest decoy that reaches this enemy, if any. */
+	ACoralisBuildable* FindDecoy() const;
+	void SetTarget(AActor* NewTarget);
+	/** Where to walk to when heading straight for the target. */
+	FVector GetTargetMoveGoal() const;
 	void UpdateShooting(const UCoralisEnemyBehaviorSettings& B);
 	void ThinkAdvance(const UCoralisEnemyBehaviorSettings& B);
 	void ThinkEngage(const UCoralisEnemyBehaviorSettings& B);
@@ -137,8 +147,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<ACoralisEnemyCharacter> Enemy;
 
-	TWeakObjectPtr<ACoralisCharacterBase> Target;
-	TWeakObjectPtr<AController> LastAttacker;
+	/** A player's character or a built piece. */
+	TWeakObjectPtr<AActor> Target;
+	/** The player's character or the turret that last attacked it. */
+	TWeakObjectPtr<AActor> LastAttacker;
 
 	ECoralisEnemyState State = ECoralisEnemyState::Idle;
 	FVector MoveGoal = FVector::ZeroVector;

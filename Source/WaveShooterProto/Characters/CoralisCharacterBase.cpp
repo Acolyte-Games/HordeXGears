@@ -28,6 +28,8 @@ namespace
 		TEXT("Shows movement state of locally controlled Coralis characters on screen."));
 }
 
+FCoralisAnyCharacterDiedNative ACoralisCharacterBase::OnAnyDied;
+
 FVector FCoralisReplicatedMoveState::GetDodgeDirection() const
 {
 	return FRotator(0.f, DodgeYaw / YawToByte, 0.f).Vector();
@@ -107,6 +109,7 @@ void ACoralisCharacterBase::HandleHealthDepleted(AController* Killer)
 	ForceNetUpdate();
 	HandleDeath(Killer);
 	OnDied.Broadcast(Killer);
+	OnAnyDied.Broadcast(this, Killer);
 }
 
 void ACoralisCharacterBase::OnRep_Dead()

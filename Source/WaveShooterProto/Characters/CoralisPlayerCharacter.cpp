@@ -2,6 +2,7 @@
 
 #include "Characters/CoralisPlayerCharacter.h"
 
+#include "Building/CoralisBuildComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/CoralisCameraRigComponent.h"
 #include "Combat/CoralisHealthComponent.h"
@@ -19,6 +20,7 @@
 #include "Movement/CoralisMovementComponent.h"
 #include "Movement/CoralisMovementSettings.h"
 #include "TimerManager.h"
+#include "UI/CoralisBuildHUDComponent.h"
 #include "UI/CoralisHealthHUDComponent.h"
 #include "UI/CoralisWaveHUDComponent.h"
 #include "UI/CoralisWeaponHUDComponent.h"
@@ -40,6 +42,8 @@ ACoralisPlayerCharacter::ACoralisPlayerCharacter(const FObjectInitializer& Objec
 	WeaponHUD = CreateDefaultSubobject<UCoralisWeaponHUDComponent>(TEXT("WeaponHUD"));
 	HealthHUD = CreateDefaultSubobject<UCoralisHealthHUDComponent>(TEXT("HealthHUD"));
 	WaveHUD = CreateDefaultSubobject<UCoralisWaveHUDComponent>(TEXT("WaveHUD"));
+	Building = CreateDefaultSubobject<UCoralisBuildComponent>(TEXT("Building"));
+	BuildHUD = CreateDefaultSubobject<UCoralisBuildHUDComponent>(TEXT("BuildHUD"));
 
 	// Players recover out of combat. Starting values; edit them on the Blueprint's Health component.
 	Health->RegenRate = 20.f;
@@ -151,6 +155,16 @@ void ACoralisPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerI
 	if (C->CrouchAction) { Input->BindAction(C->CrouchAction, ETriggerEvent::Started, this, &ThisClass::OnCrouch); }
 	if (C->ShoulderSwapAction) { Input->BindAction(C->ShoulderSwapAction, ETriggerEvent::Started, this, &ThisClass::OnShoulderSwap); }
 	if (C->InvertMouseLookAction) { Input->BindAction(C->InvertMouseLookAction, ETriggerEvent::Started, this, &ThisClass::OnInvertMouseLook); }
+	if (C->BuildToggleAction) { Input->BindAction(C->BuildToggleAction, ETriggerEvent::Started, this, &ThisClass::OnBuildToggle); }
+	for (int32 Index = 0; Index < C->BuildSelectActions.Num(); ++Index)
+	{
+		if (C->BuildSelectActions[Index])
+		{
+			Input->BindAction(C->BuildSelectActions[Index], ETriggerEvent::Started, this, &ThisClass::OnBuildSelect, Index);
+		}
+	}
+	if (C->BuildCycleAction) { Input->BindAction(C->BuildCycleAction, ETriggerEvent::Started, this, &ThisClass::OnBuildCycle); }
+	if (C->BuildRotateAction) { Input->BindAction(C->BuildRotateAction, ETriggerEvent::Started, this, &ThisClass::OnBuildRotate); }
 }
 
 void ACoralisPlayerCharacter::Tick(float DeltaSeconds)
@@ -320,6 +334,12 @@ void ACoralisPlayerCharacter::OnEvadeRunCompleted(const FInputActionValue& Value
 
 void ACoralisPlayerCharacter::OnAimStarted(const FInputActionValue& Value)
 {
+	// In build mode the aim button leaves it.
+	if (Building->IsBuilding())
+	{
+		Building->SetBuilding(false);
+		return;
+	}
 	SetAiming(true);
 }
 
@@ -330,6 +350,12 @@ void ACoralisPlayerCharacter::OnAimCompleted(const FInputActionValue& Value)
 
 void ACoralisPlayerCharacter::OnFireStarted(const FInputActionValue& Value)
 {
+	// In build mode the fire button places the piece.
+	if (Building->IsBuilding())
+	{
+		Building->TryPlace();
+		return;
+	}
 	GetWeapon()->StartFire();
 }
 
@@ -364,5 +390,33 @@ void ACoralisPlayerCharacter::OnShoulderSwap(const FInputActionValue& Value)
 	if (CameraRig)
 	{
 		CameraRig->ToggleShoulder();
+	}
+}
+
+void ACoralisPlayerCharacter::OnBuildToggle(const FInputActionValue& Value)
+{
+	Building->ToggleBuilding();
+}
+
+void ACoralisPlayerCharacter::OnBuildSelect(const FInputActionValue& Value, int32 Index)
+{
+	Building->SelectPiece(Index);
+}
+
+void ACoralisPlayerCharacter::OnBuildCycle(const FInputActionValue& Value)
+{
+	const float Axis = Value.Get<float>();
+	if (!FMath::IsNearlyZero(Axis))
+	{
+		Building->CyclePiece(Axis > 0.f ? 1 : -1);
+	}
+}
+
+void ACoralisPlayerCharacter::OnBuildRotate(const FInputActionValue& Value)
+{
+	const float Axis = Value.Get<float>();
+	if (!FMath::IsNearlyZero(Axis))
+	{
+		Building->RotatePiece(Axis > 0.f ? 1 : -1);
 	}
 }

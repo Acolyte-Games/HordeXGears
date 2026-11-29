@@ -55,6 +55,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Targeting", meta = (ClampMin = "0", Units = "Seconds"))
 	float AttackerMemory = 4.f;
 
+	/** Goes for turrets and decoys as well as players. How far and how eagerly is set on each piece. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Targeting")
+	bool bTargetsBuildables = true;
+
 	/** What blocks the enemy's sight, also used to judge cover. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Targeting")
 	TEnumAsByte<ECollisionChannel> SightChannel = ECC_Visibility;

@@ -72,6 +72,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Coralis|Waves")
 	bool bStartAutomatically = true;
 
+	/** Server: a wave was beaten (its number). */
+	TMulticastDelegate<void(int32)> OnWaveCleared;
+
+	/** Server: a run starts over from the first wave, whether it is the first or follows a lost one. */
+	TMulticastDelegate<void()> OnRunStarted;
+
 	UFUNCTION(BlueprintPure, Category = "Coralis|Waves")
 	const FCoralisWaveState& GetWaveState() const { return WaveState; }
 

@@ -51,6 +51,7 @@ struct WAVESHOOTERPROTO_API FCoralisReplicatedMoveState
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCoralisDodgeStartedSignature, FVector, Direction);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCoralisCharacterDiedSignature, AController*, Killer);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FCoralisAnyCharacterDiedNative, class ACoralisCharacterBase*, AController* /*Killer*/);
 
 /**
  * Shared body for players and enemies: movement and its replicated state, health and death.
@@ -84,6 +85,9 @@ public:
 	/** Server only, once, when this character dies. Wave counting and similar rules hang here. */
 	UPROPERTY(BlueprintAssignable, Category = "Coralis|Death")
 	FCoralisCharacterDiedSignature OnDied;
+
+	/** Server: every character's death, in any world, for rules that watch them all (such as kill rewards). */
+	static FCoralisAnyCharacterDiedNative OnAnyDied;
 
 	/** The body goes limp. Off = it just stops where it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Coralis|Death")
