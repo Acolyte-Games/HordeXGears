@@ -72,3 +72,7 @@ Plugins/**/Intermediate/*
 
 # Cache files for the editor to use
 DerivedDataCache/*
+
+# Licensed audio: stays on this machine, never committed
+Content/Mechanics/Audio/Music/Waves/MagneticStorms.uasset
+SourceArt/SFX/Music/
