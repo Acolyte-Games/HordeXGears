@@ -4,10 +4,24 @@
 
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
+#include "Misc/PackageName.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCoralisMusic, Log, All);
+
+USoundBase* UCoralisMusicSettings::ChooseTrack() const
+{
+	// Asking for a file that is not there would log an error, so look for it first.
+	if (!LocalTrack.IsNull() && FPackageName::DoesPackageExist(LocalTrack.GetLongPackageName()))
+	{
+		if (USoundBase* Local = LocalTrack.LoadSynchronous())
+		{
+			return Local;
+		}
+	}
+	return Track;
+}
 
 ACoralisMusicPlayer::ACoralisMusicPlayer()
 {
@@ -37,7 +51,7 @@ void ACoralisMusicPlayer::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ACoralisMusicPlayer::StartMusic()
 {
-	if (GetNetMode() == NM_DedicatedServer || !Music || !Music->Track)
+	if (GetNetMode() == NM_DedicatedServer || !Music || !Music->ChooseTrack())
 	{
 		return;
 	}
@@ -77,7 +91,8 @@ void ACoralisMusicPlayer::StopMusic()
 
 void ACoralisMusicPlayer::PlayTrack(bool bFadeIn)
 {
-	if (!bWantsMusic || !Music || !Music->Track)
+	USoundBase* Track = bWantsMusic && Music ? Music->ChooseTrack() : nullptr;
+	if (!Track)
 	{
 		return;
 	}
@@ -91,7 +106,7 @@ void ACoralisMusicPlayer::PlayTrack(bool bFadeIn)
 		Audio->OnAudioFinished.AddDynamic(this, &ThisClass::HandleTrackFinished);
 		Audio->RegisterComponent();
 	}
-	Audio->SetSound(Music->Track);
+	Audio->SetSound(Track);
 	Audio->bIsUISound = Music->bPlayWhilePaused;
 	Audio->VolumeMultiplier = Music->Volume;
 	Audio->PitchMultiplier = Music->Pitch;
@@ -103,8 +118,8 @@ void ACoralisMusicPlayer::PlayTrack(bool bFadeIn)
 	{
 		Audio->Play();
 	}
-	UE_LOG(LogCoralisMusic, Log, TEXT("%s plays %s (%.1f s, volume %.2f)"), *GetWorld()->GetName(), *Music->Track->GetName(),
-		Music->Track->GetDuration(), Music->Volume);
+	UE_LOG(LogCoralisMusic, Log, TEXT("%s plays %s (%.1f s, volume %.2f)"), *GetWorld()->GetName(), *Track->GetName(),
+		Track->GetDuration(), Music->Volume);
 }
 
 void ACoralisMusicPlayer::HandleTrackFinished()

@@ -470,12 +470,17 @@ are not synced). Change the track or the sound in the asset. The placed actor ha
 Blueprints can call **Start Music** and **Stop Music** on it. For another map, place a **Coralis Music Player** there and
 give it a music asset.
 
-The track file is licensed, so it is **not in the repository** (`.gitignore` skips it). On a machine without it the game
-plays no music; pick any other sound as the **Track** to hear some, or get the file from Nikita.
+The music we use is licensed, so its file is **not in the repository** (`.gitignore` skips it). The asset has two slots:
+**Local Track** plays on a machine that has the file, and **Track** plays everywhere else. **Track** is a silent
+placeholder, so without the licensed file the game runs without music and without a missing-file error. To hear music
+there, get the file from Nikita and put it in `Content/Mechanics/Audio/Music/Waves/`, or pick another sound as the
+**Track** and clear **Local Track**. Keep **Local Track** pointing at the licensed file when saving the asset on a machine
+that does not have it.
 
 | Setting | Now | What it does |
 |---|---|---|
-| Track | MagneticStorms (2 min) | The sound to play. |
+| Local Track | MagneticStorms (2 min) | Plays where its file exists. Used instead of Track. |
+| Track | Music_Placeholder (10 s of silence) | Plays where there is no Local Track. |
 | Volume / Pitch | 0.1 / 1.0 | |
 | Start Delay | 0 s | Wait after play begins. |
 | Fade In Time | 2 s | First start only, not on each loop. |

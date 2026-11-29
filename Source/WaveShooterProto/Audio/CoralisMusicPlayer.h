@@ -17,9 +17,16 @@ class WAVESHOOTERPROTO_API UCoralisMusicSettings : public UDataAsset
 	GENERATED_BODY()
 
 public:
-	/** Empty = no music. */
+	/** The track everyone has. It plays when there is no Local Track on this machine. Both empty = no music. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Music")
 	TObjectPtr<USoundBase> Track;
+
+	/**
+	 * Plays instead of Track where its file exists. For music that is not in the repository, such as a licensed track:
+	 * a machine without the file uses Track and reports nothing missing.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Music")
+	TSoftObjectPtr<USoundBase> LocalTrack;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Music", meta = (ClampMin = "0"))
 	float Volume = 0.35f;
@@ -49,6 +56,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Music")
 	bool bPlayWhilePaused = true;
+
+	/** The Local Track where this machine has it, otherwise Track. Loads the Local Track if needed. */
+	UFUNCTION(BlueprintCallable, Category = "Music")
+	USoundBase* ChooseTrack() const;
 };
 
 /**
