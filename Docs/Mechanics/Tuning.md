@@ -137,6 +137,7 @@ Keep this list up to date: add a line whenever something feels off, and note wha
 **Keys** (`IMC_Coralis_KBM` / `IMC_Coralis_Gamepad`): WASD / left stick move, mouse / right stick look,
 Space / A evade (tap roll, hold sprint), Left Shift sprint, RMB / LT aim, C / L3 crouch,
 Q / R3 shoulder swap (also changes hands), Y invert mouse look (test). Dodge has no dedicated key for now.
+Building keys are listed under Building and economy.
 
 ## Weapon hand (shoulder swap)
 
@@ -563,6 +564,7 @@ Console:
 | How enemies think, move, shoot and react | `Content/Mechanics/Data/DA_EnemyBehavior_Soldier` |
 | **Run or rush**, dashing, grouping up | `DA_EnemyBehavior_Soldier`, groups **Rush**, **Dash**, **Group Up** |
 | **Being shot at**, breaking contact, what to do in cover | `DA_EnemyBehavior_Soldier`, groups **Hit Reaction**, **Cover**, **In Cover** |
+| Whether enemies go for turrets and decoys | `DA_EnemyBehavior_Soldier` > Targeting > Targets Buildables; how much each piece draws them is set on the piece |
 | **Enemy health** | `BP_CoralisEnemy` > Health component > Max Health (150) |
 | How far and fast a dash goes (enemies) | `DA_EnemyMovement` > Dodge |
 | Enemies arriving in groups | `DA_Waves_CoreLoop`, group **Groups** |
@@ -606,6 +608,7 @@ Distances in cm.
 | Targeting | Decision Interval | 0.2 s | Time between decisions. Aim updates every frame. |
 | Targeting | Switch Distance Advantage | 300 | How much closer another player must be before the enemy turns to them. |
 | Targeting | Attacker Priority Distance / Attacker Memory | 800 / 4 s | Whoever hit it counts as this much closer, for this long. |
+| Targeting | Targets Buildables | on | Goes for turrets and decoys as well as players. |
 | Targeting | Sight Channel | Visibility | What blocks sight, also used to judge cover. |
 | Advancing | Preferred Range Min / Max | 700 / 1400 | Each approach picks a fighting distance in this range. |
 | Advancing | Advance Leg Length / Advance Side Offset | 600 / 450 | Length of one step of the approach and how far it wanders sideways. |
@@ -613,7 +616,7 @@ Distances in cm.
 | Advancing | Lost Sight Delay | 0.8 s | Time without sight before it moves to get it back. |
 | Advancing | Push Interval / Push Distance / Min Push Range | 4 s / 200 / 450 | While fighting, how often and how far it pushes closer, and the limit. Interval 0 = never. |
 | Advancing | Acceptance Radius | 60 | How close counts as arrived. |
-| Rush | **Rush Chance By Distance** | 0 → 0, 1200 → 0.15, 2200 → 0.5, 3500 → 0.85 | **Run or rush.** A list of distance bands (From Distance, Chance). The band the enemy is in gives the chance to start a rush at each decision. Add, remove or edit bands. Empty = never rushes. |
+| Rush | **Rush Chance By Distance** | 0 → 0, 1200 → 0.2, 2200 → 0.7, 3500 → 0.9 | **Run or rush.** A list of distance bands (From Distance, Chance). The band the enemy is in gives the chance to start a rush at each decision. Add, remove or edit bands. Empty = never rushes. |
 | Rush | Rush Decision Interval | 2 s | Time between two decisions. Shorter = rushes more often at the same chance. |
 | Rush | Rush End Distance | 800 | A rush ends once the target is in sight and this close. None starts closer than this. |
 | Rush | Rush Max Duration | 6 s | A rush that gets nowhere is dropped after this long. |
@@ -645,12 +648,12 @@ Distances in cm.
 | Shooting | Fire Angle Tolerance | 15° | Only fires once aimed within this angle. |
 | Shooting | Vent At Heat | 0.7 | Vents between bursts past this heat. Above 1 = never. |
 | Hit Reaction | Reaction Cooldown | 2 s | After a reaction, further hits and near misses are ignored for this long. |
-| Hit Reaction | **Take Cover Chance** | 0.9 | Chance a hit makes it break contact. |
+| Hit Reaction | **Take Cover Chance** | 0.7 | Chance a hit makes it break contact. |
 | Hit Reaction | **Incoming Fire Radius** | 200 | A player's shot passing this close counts as being shot at. 0 = only hits count. |
-| Hit Reaction | **Near Miss Cover Chance** / Near Miss Cooldown | 0.6 / 1 s | Chance a near miss makes it break contact, and the least time between two such chances. |
+| Hit Reaction | **Near Miss Cover Chance** / Near Miss Cooldown | 0.2 / 1 s | Chance a near miss makes it break contact, and the least time between two such chances. |
 | Hit Reaction | Near Miss Stops Rush | off | On = near misses can also turn back a rushing enemy. |
 | Hit Reaction | Dodge Chance | 0.35 | If a hit doesn't send it to cover: chance of a side dash. |
-| Hit Reaction | Flee Health Fraction / Flee Chance | 0.35 / 0.6 | Below this health it may run away, with this chance. |
+| Hit Reaction | Flee Health Fraction / Flee Chance | 0.35 / 0.3 | Below this health it may run away, with this chance. |
 | Cover | Shoot While Breaking Contact | on | Shoots back from the hip on the way. Needs sight of the target; never while sprinting or dashing. |
 | Cover | Return Fire Delay | 0.2 s | How soon the first burst may start after breaking contact. |
 | Cover | Break Contact Aim Error Degrees | 5° | Aim error while breaking contact (3° otherwise). |
@@ -712,6 +715,124 @@ A placeholder at the bottom left, separate from the weapon HUD.
 
 ---
 
+# Building and economy
+
+Between waves, players place pieces inside a build area. Pieces cost credits and stay until destroyed. Nothing can be sold.
+The host decides every placement and every payment. A run that starts again removes all pieces and resets the credits.
+
+## Controls (build mode)
+
+| Action | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Enter or leave build mode | B | D-pad Up |
+| Pick a piece | 1 / 2 / 3 | D-pad Left / Right |
+| Turn the piece | Mouse wheel | LB / RB |
+| Place | LMB | RT |
+| Leave | RMB or B | LT or D-pad Up |
+
+The preview is green where the piece can go and red where it can't; the panel says why. There is no shooting or aiming
+in build mode. The input actions are `IA_Coralis_Build*`, mapped in both `IMC_Coralis` assets and assigned in
+`DA_PlayerInput` > Actions > Building.
+
+## Where to change what
+
+| What | Asset |
+|---|---|
+| A piece's cost, health, size, limit, looks, how enemies treat it | `Content/Mechanics/Building/DA_Build_Cover`, `DA_Build_Turret`, `DA_Build_Decoy` |
+| The turret's aim and gun | `DA_Build_Turret`; `Building/Turret/DA_TurretGun` (same settings as DA_PlasmaRifle) |
+| Which pieces exist and the rules for placing them | `Content/Mechanics/Building/DA_BuildSettings` |
+| Starting credits and everything that pays | `Content/Mechanics/Building/DA_Economy` |
+| Where players may build | `BuildArea_CoreLoop` actor in `Lvl_CoreLoop` (move it or change the Area box extent; add more actors for more areas) |
+| Which settings and economy assets a map uses | `BuildManager_CoreLoop` actor in `Lvl_CoreLoop` |
+| Panel and the bars over pieces | `BP_CoralisPlayer` > Build HUD component > Style |
+
+## Pieces
+
+| Setting | Cover | Turret | Decoy |
+|---|---|---|---|
+| Cost | 50 | 150 | 40 |
+| Max Count (whole squad; Max Count Per Player = off) | 12 | 4 | 3 |
+| Size, depth x width x height (cm) | 100 x 300 x 100 | 150 x 150 x 175 | 50 x 70 x 180 |
+| Max Health | 300 | 300 | 200 |
+| Health Bar | once damaged | always | once damaged |
+| Health Bar Offset (cm above the top) | 30 | 30 | 30 |
+| Enemy Interest | Ignored | Target | Decoy |
+| Enemy Interest Range (cm) | not used | 4000 | 5000 |
+
+All pieces: Blocks Enemy Paths on, Blocks Camera off, Damageable By Players on, Damageable By Enemies on,
+Duration 0 (stays until destroyed), View Height Share 0.85. Parts holds the meshes (none = a box of Size in Box Material).
+Enemy Distance Offset (Target, now 0) makes enemies prefer players (positive) or the piece (negative).
+**Decoy:** enemies in range shoot it unless a player is closer to them than it is; Decoy Switch Margin (50 cm) stops flickering.
+
+## Turret (`DA_Build_Turret`)
+
+| Setting | Now | What it does |
+|---|---|---|
+| Range | 2500 cm | |
+| Turn Rate | 140°/s | |
+| Min / Max Pitch | -25° / 40° | |
+| Fire Angle Tolerance | 4° | Fires only while pointing this close to the target. |
+| Aim Height Offset | 15 cm | |
+| Retarget Interval / Switch Distance Advantage | 0.2 s / 300 cm | |
+| Reaction Time | 0.4 s | From picking up a target to the first shot. |
+| Sight Channel | Visibility | |
+| Vent At Heat | 0.85 | Above 1 = never vents. |
+| Yaw Pivot / Pitch Pivot / Muzzle | fitted to the model | Change only with a new model. |
+| `DA_TurretGun` Damage / Fire Rate / Heat Per Shot | 3 / 5 per s / 6 | |
+| `DA_TurretGun` Max Heat / Passive Cool Delay and Rate / Vent Cool Rate | 100 / 1 s, 35 per s / 55 per s | |
+| `DA_TurretGun` Hip Spread / Range | 1.2° / 10000 cm | |
+
+The turret never hurts players.
+
+## Placing rules (`DA_BuildSettings`)
+
+| Setting | Now | What it does |
+|---|---|---|
+| Pieces | cover, turret, decoy | Build menu order. The keys 1-3 pick the first three. |
+| Only Between Waves / Only In Build Areas | on / on | Off = build during waves / anywhere. |
+| Max Place Distance / Server Distance Tolerance | 800 / 200 cm | |
+| Rotation Step | 15° | |
+| Max Ground Slope / Max Ground Step | 20° / 20 cm | |
+| Ground Search Height / Overlap Ground Clearance | 200 / 22 cm | |
+| No Build Tag | NoBuild | Actors with this tag can't be built on. |
+| Ground Channel | Visibility | |
+| Place Cooldown | 0.3 s | |
+| Ghost Material, Ghost Color Parameter, Valid / Invalid Color | M_BuildGhost, Color, green / red | The preview. |
+
+**Build area:** the band players see in build mode follows the ground; Outline Height (30 cm) is set on the actor, colour
+and line thickness on its Outline component. The box must reach down to the walkable ground inside the area.
+**On the player:** Build component > Result Show Time (2 s) is how long the answer to a placement stays on the panel.
+**Paths:** the map's navigation mesh updates at runtime (dynamic modifiers), so enemies walk round new pieces.
+After moving level geometry, rebuild paths in the editor and save.
+
+## Economy (`DA_Economy`)
+
+| Setting | Now | What it does |
+|---|---|---|
+| Shared Credits | off | Off = each player earns and spends their own. On = one pot for the squad. |
+| Starting Credits | 300 | |
+| Kill Reward | 20 | |
+| Kill Rewards By Enemy | empty | Other rewards for given enemy classes. The first entry that fits wins. |
+| Headshot Multiplier | 1.5 | A kill whose last hit was to the head: 30 instead of 20. |
+| Turret Kill Multiplier | 1.0 | A turret's kill pays its owner. 0 = pays nothing. |
+| Turret Headshots Pay Extra | off | |
+| Wave Reward / Wave Reward Increase | 100 / 0 | To every player when a wave is cleared (once into a shared pot). |
+
+## Build panel (BP_CoralisPlayer > Build HUD component)
+
+A placeholder at the bottom right: credits, recent gain, the pieces with cost and count, key hints and why the preview is red.
+
+| Setting | Now |
+|---|---|
+| Show Build HUD | on |
+| Style > Margin, Padding, Width | (40, 40), 12, 450 |
+| Style > Gain Time | 1.5 s |
+| Style > Colors | Back, Credits, Text, Selected, Selected Back, Unavailable, Problem, Gain |
+| Style > Piece Bars | Width 80, Height 5, Max Distance 4000 cm, back / normal / low colour, Low Share 0.35 |
+| Style > Text | fonts, credits and piece line formats, key hints, the reason texts |
+
+---
+
 # Waves
 
 A placeholder for the game's wave flow, run by the **wave director** actor in the map. The host decides everything.
@@ -726,16 +847,16 @@ Edits apply from the next wave.
 | Group | Setting | Now | What it does |
 |---|---|---|---|
 | Enemies | Enemy Class | BP_CoralisEnemy | What spawns. |
-| Wave Size | First Wave Enemies | 4 | |
-| Wave Size | First Wave Increase / Increase Growth | 2 / 1 | Wave 2 adds this many, and each later step adds that much more: 4, 6, 9, 13, 18. Growth 0 = same step every wave. |
+| Wave Size | First Wave Enemies | 5 | |
+| Wave Size | First Wave Increase / Increase Growth | 2 / 1 | Wave 2 adds this many, and each later step adds that much more: 5, 7, 10, 14, 19. Growth 0 = same step every wave. |
 | Wave Size | Max Enemies Per Wave | 30 | |
 | Wave Size | Fixed Wave Counts | empty | If filled, used for the first waves in order; the formula takes over after them. |
 | Timing | First Wave Delay | 5 s | Countdown before wave 1, also after a restart. |
-| Timing | Time Between Waves | 15 s | Countdown after the last enemy dies. |
+| Timing | Time Between Waves | 15 s | Countdown after the last enemy dies. With building only between waves, this is the build time. |
 | Timing | Round Duration | 60 s | **The game round:** a wave's arrivals are spread over this time, one at a random moment in each equal slice. |
 | Timing | Max First Spawn Delay | 3 s | The first enemy arrives within this time. |
-| Timing | Min Time Between Spawns | 1.5 s | |
-| Timing | Max Empty Time | 8 s | With nobody left to fight and more to come, the next arrives within this time. 0 = keep the schedule. |
+| Timing | Min Time Between Spawns | 1 s | |
+| Timing | Max Empty Time | 1 s | With nobody left to fight and more to come, the next arrives within this time. 0 = keep the schedule. |
 | Spawn Location | **Min Distance From Players** | 2000 cm | No enemy appears closer than this to a living player. |
 | Spawn Location | Max Distance From Players | 0 | Furthest from the nearest living player. 0 = no limit. |
 | Spawn Location | Spawn Radius | 6000 cm | Area around the director actor. Only places that can be walked to from it are used. |
