@@ -37,7 +37,9 @@ Keep this list up to date: add a line whenever something feels off, and note wha
 | Sprint + back | DA_PlayerMovement > Sprint | Sprint Cancel Input Angle | 150° | Sprint can't start (and stops) with the stick this far from the facing, so sprint + back just walks back. |
 | Held A / D while sprinting | DA_PlayerMovement > Sprint | Sprint Live Steer Angle | 100° | A and D keep turning the run for as long as they are held. How fast depends on Sprint Turn and Heading Follow Speed. |
 | Aim / crouch speed | DA_PlayerMovement | Aim Speed, Crouch Speed | 150, 200 (Nick, 2026-11-22) | Was 250 / 220. |
-| Weapon sounds | DA_PlasmaRifle | Fire Sound | RifleShot | Placeholder: replace the sounds later. |
+| Weapon sound mix | DA_RifleSounds | Rules, listener groups | see Weapon sounds | First pass. Check by ear: loudness between sounds, own vs. other players vs. enemies, the heating layer and the cooling tail. |
+| Muzzle flash | DA_RifleVisual > Muzzle Flash | Flash Intensity | 0 (off) | Set above 0 for a light flash on each shot. |
+| Vent animation | ABP_CoralisPlayer | none yet | | Venting keeps the normal hold. |
 
 ---
 
@@ -141,8 +143,8 @@ Q / R3 shoulder swap (also changes hands), Y invert mouse look (test). Dodge has
 Swapping the camera shoulder also moves the weapon to the other side: the whole armed pose, legs included, is mirrored
 (table `Content/Mechanics/Animation/MDT_Mannequin`), and shots start on that side. Left handed, the animation plays the
 clip for the mirrored travel direction, so after mirroring the legs still step the way the character moves. The aim bend
-and sprint lean are added after the mirror, and rolls are not mirrored. Other players see it too. There is no rifle model
-yet; when there is one, it has to change hand bones with this.
+and sprint lean are added after the mirror, and rolls are not mirrored. Other players see it too. The rifle model changes
+hands with it, and goes back to the right hand for the length of a roll (see Weapon model).
 
 | Setting | Where | Now | What it does |
 |---|---|---|---|
@@ -214,14 +216,14 @@ Console: `Coralis.Weapon.SetHeat 0.65` (0 to 1), `Coralis.Weapon.Fire`, `Coralis
 
 | Setting | Now | What it does |
 |---|---|---|
-| Fire Rate | 9 shots/s | Rate while the trigger is held. |
+| Fire Rate | 7 shots/s | Rate while the trigger is held. |
 | Damage | 12 | Damage of a body hit, before zone and buff multipliers. |
 | Range | 10000 cm | Longest shot. |
 | Trace Channel | GameTraceChannel1 | Collision channel the shots trace on. |
 | Friendly Fire | off | Whether shots damage other players. |
 | Muzzle Offset | (50, 25, 35) | Shot origin from the character: forward, right, up (right becomes left when the weapon changes hands). Cover between it and the aim point blocks the shot. |
 | Max Heat / Heat Per Shot | 100 / 4 | 25 shots from cold to a jam. |
-| Passive Cool Delay / Rate | 1 s / 35 per s | Cooling when left alone. |
+| Passive Cool Delay / Rate | 0.2 s / 35 per s | Cooling when left alone. |
 | Jam Duration | 4 s | Lockout at full heat (cools 100 in this time, so 25 per s). |
 | New Trigger Pull After Jam | on | Off = a held trigger starts firing again when the jam ends. |
 | New Trigger Pull After Vent | on | Off = a held trigger starts firing as soon as the vent reaches zero. |
@@ -233,11 +235,259 @@ Console: `Coralis.Weapon.SetHeat 0.65` (0 to 1), `Coralis.Weapon.Fire`, `Coralis
 | Hip Spread / Aim Spread | 2.5° / 0.5° | Half angle of the shot cone. |
 | Recoil Pitch / Yaw | 0.3° / 0.15° | Camera kick per shot (yaw is random to either side). |
 | Aim Recoil Scale | 0.7 | Recoil multiplier while aiming. |
-| Fire Sound | RifleShot (`Content/SFX/GunsSFX/Rifle`) | Played on each shot. Placeholder, to be replaced. |
+| Visual | DA_RifleVisual | The model in the hands (see Weapon model). Empty = no model. |
+| Sounds | DA_RifleSounds | Every sound the rifle makes (see Weapon sounds). Empty = silent. |
 | Tracer Duration / Color | 0.05 s / (80, 220, 255) | Placeholder tracer. |
 | Max Aim Origin Distance | 700 cm | Network check: how far from the character a client's shot may start. |
 | Client Clock Tolerance | 0.25 s | Network check: allowed drift in the timing of a client's shots and vents. |
 | Server Move State Grace | 0.25 s | How long the server waits for a client's movement state (for example sprint ended) before refusing a shot. |
+
+## Weapon model (`Content/Mechanics/Weapons/Rifle/DA_RifleVisual`)
+
+Used by the player rifle and the enemy rifle (the **Visual** setting in each). To give one of them another look, copy
+the asset and assign the copy. Changes show at once, also while the game runs. This is looks only: shots still start at
+**Muzzle Offset** in the rifle asset and hit by the same rules.
+
+The mesh is `Meshes/SM_PrecisionRifle`: 96.5 cm long, pivot at the pistol grip, barrel along +X, socket `Muzzle` at the
+tip (move it in the mesh editor). Another mesh needs the same pivot and barrel direction.
+
+| Group | Setting | Now | What it does |
+|---|---|---|---|
+| Model | Mesh, Scale, Cast Shadow | SM_PrecisionRifle, 1, on | The model and its size. |
+| Right Hand | Right Hand Socket | HandGrip_R | Socket or bone that holds the weapon. |
+| Right Hand | Grip Offset | rotation yaw 90° | Move and turn the model in the right hand (use Scale above for size). |
+| Left Hand | Left Hand Socket | hand_l | Where it sits after a shoulder swap. The grip is mirrored from the right hand. |
+| Left Hand | Left Hand Adjust | none | Extra shift and turn for the left hand only, along the weapon's own axes. |
+| Left Hand | Mirror Axis | X | Side to side axis of the character mesh. Matches MDT_Mannequin. |
+| Left Hand | Hand Switch Blend Time | 0.2 s | Keep equal to the Mirror node blend in the anim Blueprint. |
+| Left Hand | Right Hand While Rolling | on | Rolls are not mirrored. |
+| Aim Pose | Ads Pitch Offset | 7° | While aiming down sights: positive raises the arms, rifle and head, negative lowers them (up to 45° each way). At 0 the barrel points about 9° below level when looking straight ahead, so about +9 levels it. |
+| Aim Pose | Ads Yaw Offset | 0° | While aiming down sights: positive turns the upper body to the right. Mirrored with the rifle in the left hand. |
+| Aim Pose | Hip Pitch Offset, Hip Yaw Offset | 0°, 0° | The same while not aiming down sights. Enemies use this asset too, so these change them as well. Nothing is added while sprinting, rolling or dead. |
+| Aim Pose | Aim Pose Blend Time | 0.15 s | Time to blend an offset in or out. |
+| Muzzle | Muzzle Socket | Muzzle | Where tracers and the flash start. |
+| Muzzle | Tracers From Muzzle | on | Off = tracers start at the gameplay shot origin. |
+| Muzzle Flash | Flash Intensity | 1 | Brightness in candelas. 0 = no flash. |
+| Muzzle Flash | Flash Color, Radius, Duration, Offset | light blue, 350 cm, 0.05 s, 5 cm ahead | Only used when the flash is on. |
+
+## Weapon sounds (`Content/Mechanics/Audio/Rifle/DA_RifleSounds`)
+
+Used by the player rifle and the enemy rifle (the **Sounds** setting in each). Open the asset: **Rules** is the list of
+sounds, and **Own Weapon / Other Players / Enemies** set how each group is heard. Changes apply from the next time a
+sound starts; save the asset to keep them. Each machine plays the sounds itself from what it sees the weapon do.
+`Coralis.Audio.ShowDebug 1` logs each sound as it plays.
+
+### Where to change each sound
+
+| To change | Rule (in Rules) | Files now (`Audio/Rifle/Waves`) | When it plays |
+|---|---|---|---|
+| Gunshot | Shot | RifleShot1 to 4 (random, no repeat) | Every shot. Volume 0.9 to 1.0, pitch 0.97 to 1.03. |
+| Heating, steady tone | Heating base | HeatingBase | Whenever there is heat, until it reaches zero, a vent or a jam (see **Heating layers** below). |
+| Heating, upper layer | Heating extra | HeatingExtra | While firing, from 45% heat. Holds and fades out when the heat stops rising. |
+| Heating, kettle whistle | Heating whistle | HeatingWhistle | As Heating extra, on its own volume curve. |
+| Heating, sweet spot beeps | Heating beeps | HeatingBeeps | From shortly before the sweet spot to the end of its window. Own weapon only. |
+| Heating, old single file | Heating layer (old single file) | Heating1 | Switched off. Kept with its settings. |
+| Jam | Jam | WeaponJam | The moment the rifle jams. At most once per 0.3 s. |
+| Normal vent / reload | Normal vent | NormalReload | A normal vent starts. |
+| Sweet spot vent | Sweet spot vent | SweetSpotReload | A sweet spot vent starts. |
+| Cooling | Cooling | WeaponCooling | The rifle starts cooling by itself after firing, at 96% heat or more. Cut when you fire again, vent, or heat reaches zero. Off for enemies. |
+| Cooling during a jam | Cooling while jammed (off) | WeaponCooling | While the rifle is jammed. The rule is enabled; "(off)" is only left over in its name. |
+
+### Throttle: a sound tied to the heat bar
+
+With **Position Follows Heat** ticked on a "While" rule (used by the base, extra and whistle heating rules), the whole heat bar is spread
+over the file, like a throttle. Rising heat plays it forward, steady heat keeps it going at that spot, and falling heat
+plays it backwards. After you stop firing it holds for the rifle's cooling delay, then runs back down as the rifle cools.
+A vent, a jam or death cuts it (with **Stop When State Changes** and **Silent While Venting Or Jammed** ticked, as now).
+It needs a plain wave file, not a Cue or MetaSound, and **Loop** is not used.
+
+| Setting (Throttle) | Class default | What it does |
+|---|---|---|
+| Position Follows Heat | off | Switches the throttle on for this rule. |
+| Full Heat Time | 0 | Where in the file full heat is, in seconds. 0 = the end of the file. Zero heat is the rule's **Start Offset**. |
+| Position Smoothing Time | 0.12 s | How quickly the sound catches up with the heat, which rises in steps with each shot. Higher = smoother but later. |
+| Hold Window Time | 0.3 s | While the heat holds still or rises gently, this much of the file around the spot plays on and starts over. Higher = less stutter, but the held sound wanders further from the spot. 0 = repeat the spot itself. |
+| Hold Randomness | 1 | 0 = the held stretch repeats evenly (for rhythms such as beeps), 1 = each repeat starts somewhere else (for steady tones). |
+| Grain Time (advanced) | 0.08 s | Length of the overlapping pieces the sound is built from. Shorter follows faster, longer keeps low tones cleaner. |
+| Grain Align Time (advanced) | 0.012 s | How far a piece may shift to line up with the one before it. About one cycle of the lowest tone in the file. |
+
+### Heating layers
+
+The four heating rules play on top of each other. Each can be switched off, swapped or changed on its own.
+
+| Setting | Heating base | Heating extra | Heating whistle | Heating beeps |
+|---|---|---|---|---|
+| Plays | up and back down | holds and fades out | holds and fades out | forward, looped, near the sweet spot |
+| Heard by | everyone | everyone | everyone | own weapon only |
+| Volume | 0.7 | 0.7 | 0.7 | 0.7 |
+| Starts at (Min Heat) | 0 | 0.45 | 0.45 | by the sweet spot |
+| Volume following heat | 1.0 to 1.2 | curve 0.45: 0, 0.65: 0.8, 1.0: 1.0 | curve 0.45: 0, 0.7: 0.25, 0.85: 0.7, 1.0: 2.0 | 1.0 to 1.2 |
+| Pitch following heat | 0.95 to 2.0 | 1.42 to 2.0 | 1.42 to 2.0 | 0.95 to 2.0 |
+| Fade In / Fade Out Time | 0.4 / 0.4 s | 0.15 / 0.4 s | 0.15 / 0.4 s | 0 / 0.1 s |
+| Hold Fade Time | - | 1.6 s | 1.6 s | - |
+| Position Smoothing Time | 0.15 s | 0.15 s | 0.15 s | - |
+| Hold Window / Randomness | 0.25 s / 1 | 0.4 s / 1 | 0.4 s / 1 | - |
+| Grain / Grain Align Time | 0.118 / 0.03 s | 0.118 / 0.03 s | 0.118 / 0.03 s | - |
+
+Pitch values are on the same line for the first three layers, so they stay in tune with each other. If you change the
+base's pitch, set the other two's **Pitch At Min Heat** to the base's pitch at 45% heat.
+
+`HeatingBase` is a placeholder made from Heating1 with HeatingExtra and HeatingWhistle taken out. To use another file,
+import it and set it in the rule's **Sounds** list.
+
+**Volume curve (Heat > Volume Over Heat).** Time is heat from 0 to 1, value multiplies the rule's volume. With any key
+in it, it replaces **Volume At Min Heat** and **Volume At Max Heat**. **Follow Heat** must be ticked.
+
+**Hold and Fade** (extra and whistle):
+
+| Setting | Class default | What it does |
+|---|---|---|
+| Hold And Fade | off | The sound only moves forward, and only while the heat goes up. When it stops, or is under Min Heat, the sound stays where it got to and fades out. Firing again brings it back. |
+| Hold Fade Time | 1.5 s | How long that fade takes. Longer = it lingers. **Fade In Time** sets how fast it comes back. |
+| Rise Grace Time (advanced) | 0.2 s | The heat still counts as going up this long after its last step. Keep it above the time between two shots. |
+
+**Sweet Spot** (beeps). The window lands somewhere else after each vent, and the beeps follow it.
+
+| Setting | Heating beeps | What it does |
+|---|---|---|
+| Tied To Sweet Spot | on | Times the rule to the window; Min Heat is not used. |
+| Sweet Spot Lead Time | 0.2 s | **How long before the window the beeps start**, in seconds of unbroken fire. |
+| Sweet Spot File Time | 0.2 s | The moment in the file heard as the heat enters the window. Only used with **Position Follows Heat** on, so not at the moment. |
+| Silent Past Sweet Spot | on | Stops once the heat is past the end of the window. Cooling back into the window brings them back. |
+
+The beeps have **Position Follows Heat** off: the file starts 0.1 s (the rule's **Delay**) after the lead point, plays
+forward at the pitch that follows the heat, and loops while the heat stays between the lead point and the end of the
+window. It does not run backwards. A lead longer than the time it takes to reach the window means they start with the
+first shot. With **Position Follows Heat** on they follow the bar both ways instead, and **Sweet Spot File Time** sets
+which moment of the file lands on the start of the window.
+
+Death cuts the heating and cooling sounds (and any other "While" or still-delayed sound) with the rule's **Fade Out Time**.
+One-off sounds already playing, such as the last shot or a vent, finish unless the rule has **Stop When State Changes**.
+
+### Common changes
+
+| I want to | Do this |
+|---|---|
+| Swap or add a file | Import the sound into `Content/Mechanics/Audio/`, then set it in the rule's **Sounds** list. Several entries = a random pick each time. Wave, Cue and MetaSound all work. |
+| Louder or quieter, higher or lower | The rule's **Volume** and **Pitch** (minimum and maximum, picked on each play). |
+| The same for a whole group | **Volume Scale** and **Pitch Scale** of Own Weapon, Other Players or Enemies. |
+| Turn a sound off | Untick the rule's **Enabled**, or one of **Own Weapon / Other Players / Enemies** under Played For. A whole group: its own **Enabled**. |
+| Change when it plays | **Trigger**. "Moment" triggers play once (shot, jam, jam over, normal vent, sweet spot vent, any vent over, custom). "While" triggers last as long as the state (heat is high, cooling by itself, venting, jammed). |
+| Change the heat thresholds | **Min Heat** (start) and **Stop Heat** (end), from 0 to 1. |
+| Change how the sound follows heat | **Follow Heat**, then the volume and pitch values at min and max heat. **Silent While Venting Or Jammed** is for the heat trigger. |
+| Delay, fades, skip a quiet start | **Delay**, **Fade In Time**, **Fade Out Time**, **Start Offset**. |
+| Repeat while the state lasts | **Loop**. |
+| Cut a one-off sound when the state changes | **Stop When State Changes**. |
+| Stop a sound from retriggering too fast | **Min Interval**. |
+| Layer two sounds | Add a second rule with the same trigger. |
+| Play a sound from a Blueprint | Add a rule with the custom event trigger and a **Custom Event** name, then call **Play Custom Weapon Sound** on the character's WeaponAudio component. Only the machine that calls it hears it. |
+| Sounds for another weapon | Copy DA_RifleSounds, change the copy, assign it in that weapon's **Sounds** setting. |
+
+An empty Sounds list is safe: the rule is silent.
+
+### Who hears what, distance and limits
+
+| Group | Now | Distance (assets in `Audio/Shared`) | At once, per weapon (assets in `Audio/Shared`) |
+|---|---|---|---|
+| Own Weapon | 2D (no position) | none | SCY_Weapon_Own, 12 |
+| Other Players | volume 0.85 | ATT_Weapon_Player: full within 6 m, then fades over 60 m | SCY_Weapon_OtherPlayer, 6 |
+| Enemies | volume 0.6, pitch 0.92 | ATT_Weapon_Enemy: full within 5 m, then fades over 50 m | SCY_Weapon_Enemy, 3 |
+
+Change distance in the ATT assets and the limits in the SCY assets (over the limit, the oldest sound stops). A rule can
+use its own through **Attenuation Override** and **Concurrency Override**. The heating and cooling rules have **Use Group
+Concurrency** off so gunshots can't cut them off. A loop that could not play is tried again after **Loop Retry Time**
+(0.25 s, advanced). With heavy packet loss, a few shot sounds of other characters can be missing.
+
+## Footsteps (`Content/Mechanics/Audio/Footsteps/DA_Footsteps`)
+
+Used by the player and the enemy: the **Footsteps** component of `BP_CoralisPlayer` and `BP_CoralisEnemy`, setting
+**Settings**. Each machine plays the steps itself from the character it sees. `Coralis.Footsteps.ShowDebug 1` logs
+every step.
+
+| To change | Setting | Now |
+|---|---|---|
+| The sound files | **Step Sounds** (shared list, a random one per step, never the same twice in a row) | Footstep1 to 8 |
+| **Cut silence before a step** | each Step Sounds entry > **Start From** (seconds) | 0.05 on files 2, 3, 7 and 8, 0 on the others |
+| Other files for one gait | **Walk / Run / Sprint / Crouch > Step Sounds** (empty = the shared list) | empty |
+| Turn a gait off | the gait's **Enabled** | all on |
+| Where walking becomes running | **Run Speed** | 1000 cm/s, so Walk is used for all upright non-sprint movement |
+| Own, other players' or enemy steps as a group | **Own Steps / Other Players / Enemies** (enabled, volume and pitch scale, 2D, distance, limit) | see below |
+
+**Start From** skips the beginning of that one file. It is measured in the file, so pitch doesn't change which part is
+cut. A value at or past the end of the file is ignored. Each list entry has its own value, so the same file can be cut
+differently in a gait's own list. Where the sound begins in each file now (measured; a little under it is a safe value):
+
+| File | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Sound begins (s) | 0.025 | 0.030 | 0.026 | 0.016 | 0.022 | 0.008 | 0.027 | 0.045 |
+| Loudest point (s) | 0.095 | 0.059 | 0.092 | 0.049 | 0.071 | 0.019 | 0.036 | 0.106 |
+
+Some files rise slowly after they begin. A larger Start From, nearer the loudest point, makes the hit sharper.
+
+| Gait | Volume | Pitch | Stride Length |
+|---|---|---|---|
+| Walk (also slow aim walking) | 0.30 to 0.38 | 0.8 to 1.0 | 90 cm |
+| Run | 0.50 to 0.60 | 0.9 to 1.1 | 105 cm |
+| Sprint | 0.70 to 0.82 | 1.3 to 1.5 | 50 cm |
+| Crouch | 1.0 | 1.0 | 105 cm |
+
+| Group | Now | Distance (in `Audio/Shared`) | At once (in `Audio/Shared`) |
+|---|---|---|---|
+| Own Steps | volume 0.5 (2D off) | ATT_Footstep_Player | SCY_Footstep_Own, 4 |
+| Other Players | volume 1.0 | ATT_Footstep_Player: full within 3 m, then fades over 25 m | SCY_Footstep_OtherPlayer, 4 each |
+| Enemies | volume 0.9, pitch 0.88 | ATT_Footstep_Enemy: full within 3 m, then fades over 28 m | SCY_Footstep_Enemy, 8 for all enemies together |
+
+Left/right panning (**Spatialize**) is currently off in ATT_Footstep_Player, for your own and other players' steps alike.
+
+**When a step plays.** A step sounds when a foot comes down in the animation. Each foot is measured against its own
+lowest and highest point, because the animations don't lift both feet equally high. A character the machine is not drawing
+(behind the camera, for example) gets a step every **Stride Length** of ground covered instead, so stride length only
+matters there. No steps while still, in the air, dead or rolling.
+
+| Setting (Detection) | Now | What it does |
+|---|---|---|
+| Method | Feet Then Stride | **Stride Only** always uses Stride Length, for animations the foot check cannot read. |
+| Foot Bones | the two foot bones | Which bones are watched. |
+| Swing Rise | 4 cm | A foot must rise this far above its lowest point before it can step again. Missing steps: lower it. Extra steps: raise it. |
+| Land Fraction | 0.18 | The step sounds when this share of the lift is left. Higher = earlier. |
+| Land Stop Speed | 5 cm/s | A foot that stops going down has landed, even if it stayed higher than before. |
+| Min Drop | 1.5 cm | A foot must come down at least this far from its highest point to count. |
+| Min Speed | 40 cm/s | Slower than this is silent. |
+| Min Time Between Steps | 0.18 s | Per foot, so one foot never silences the other. By stride length: per character. |
+| Silent While Rolling | on | No steps during a dodge roll. |
+| On Screen Memory | 0.2 s | How long after last being drawn a character still counts as on screen. |
+| Max Distance | 4000 cm | Steps further than this from the listener are skipped. |
+
+When you flip between opposite directions several times a second, the legs stutter and one foot can sound twice in a
+row.
+
+Another player's gait can change a moment late on your machine, so a few steps around a roll can differ between the two.
+
+## Music (`Content/Mechanics/Audio/Music/DA_Music_CoreLoop`)
+
+`MusicPlayer_CoreLoop` in `Lvl_CoreLoop` starts the track when play begins, on each machine by itself (the two players
+are not synced). Change the track or the sound in the asset. The placed actor has **Start On Begin Play**, and
+Blueprints can call **Start Music** and **Stop Music** on it. For another map, place a **Coralis Music Player** there and
+give it a music asset.
+
+The music we use is licensed, so its file is **not in the repository** (`.gitignore` skips it). The asset has two slots:
+**Local Track** plays on a machine that has the file, and **Track** plays everywhere else. **Track** is a silent
+placeholder, so without the licensed file the game runs without music and without a missing-file error. To hear music
+there, get the file from Nikita and put it in `Content/Mechanics/Audio/Music/Waves/`, or pick another sound as the
+**Track** and clear **Local Track**. Keep **Local Track** pointing at the licensed file when saving the asset on a machine
+that does not have it.
+
+| Setting | Now | What it does |
+|---|---|---|
+| Local Track | MagneticStorms (2 min) | Plays where its file exists. Used instead of Track. |
+| Track | Music_Placeholder (10 s of silence) | Plays where there is no Local Track. |
+| Volume / Pitch | 0.1 / 1.0 | |
+| Start Delay | 0 s | Wait after play begins. |
+| Fade In Time | 2 s | First start only, not on each loop. |
+| Fade Out Time | 5 s | Used by Stop Music. |
+| Loop | on | Starts the track again when it ends. Leave looping off on the wave itself. |
+| Gap Between Loops | 0 s | Silence before it starts again. The file itself ends with about 4 s of near silence. |
+| Play While Paused | on | Keeps playing when the game is paused. |
 
 ## DA_HitZones_Humanoid (`Content/Mechanics/Data/DA_HitZones_Humanoid`)
 
@@ -426,7 +676,7 @@ Distances in cm.
 | Hit Zones | BP_CoralisEnemy > Health | DA_HitZones_Humanoid |
 | Behavior | BP_CoralisEnemy Class Defaults > Coralis\|AI | DA_EnemyBehavior_Soldier |
 | Corpse Life Span | BP_CoralisEnemy Class Defaults > Coralis\|Death | 5 s |
-| Fire Rate / Damage / Heat Per Shot | DA_EnemyRifle | 5 per s / 6 / 6 |
+| Fire Rate / Damage / Heat Per Shot | DA_EnemyRifle | 5 per s / 5 / 6 |
 | Jog / Aim / Crouch / Sprint Speed | DA_EnemyMovement | 260 / 200 / 200 / 470 |
 | Sprint Cancel Input Angle | DA_EnemyMovement | 180° (enemies may sprint in any direction) |
 | Dodge Distance / Duration (their dash) | DA_EnemyMovement > Dodge | 600 cm / 1 s |

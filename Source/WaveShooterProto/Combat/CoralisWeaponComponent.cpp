@@ -5,6 +5,8 @@
 #include "Characters/CoralisCharacterBase.h"
 #include "Combat/CoralisHealthComponent.h"
 #include "Combat/CoralisWeaponSettings.h"
+#include "Combat/CoralisWeaponVisualComponent.h"
+#include "Combat/CoralisWeaponVisualSettings.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -15,7 +17,6 @@
 #include "Kismet/GameplayStatics.h"
 #include "Movement/CoralisMovementComponent.h"
 #include "Net/UnrealNetwork.h"
-#include "Sound/SoundBase.h"
 
 namespace
 {
@@ -394,14 +395,18 @@ void UCoralisWeaponComponent::PlayShotCosmetics(const FVector& Start, const FVec
 {
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		if (Settings->FireSound)
-		{
-			UGameplayStatics::PlaySoundAtLocation(this, Settings->FireSound, Start);
-		}
 #if ENABLE_DRAW_DEBUG
 		if (Settings->TracerDuration > 0.f)
 		{
-			DrawDebugLine(GetWorld(), Start, End, Settings->TracerColor, false, Settings->TracerDuration, 0, 1.5f);
+			// Only the line starts at the model. The shot itself is still traced from the muzzle offset.
+			FVector LineStart = Start;
+			FTransform Muzzle;
+			const UCoralisWeaponVisualComponent* Visual = GetOwner()->FindComponentByClass<UCoralisWeaponVisualComponent>();
+			if (Visual && Visual->GetVisualSettings() && Visual->GetVisualSettings()->bTracersFromMuzzle && Visual->GetMuzzleTransform(Muzzle))
+			{
+				LineStart = Muzzle.GetLocation();
+			}
+			DrawDebugLine(GetWorld(), LineStart, End, Settings->TracerColor, false, Settings->TracerDuration, 0, 1.5f);
 		}
 #endif
 	}

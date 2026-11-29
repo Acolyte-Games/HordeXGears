@@ -7,6 +7,8 @@
 #include "GameplayTagContainer.h"
 #include "CoralisAnimInstance.generated.h"
 
+class ACoralisCharacterBase;
+
 /**
  * Parent class for Coralis anim Blueprints. Fills plain variables from the character every frame so the graph only
  * reads variables (works the same on the owning client, the server and other players' proxies).
@@ -92,7 +94,7 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Locomotion")
 	bool bLocoFalling = false;
 
-	/** Aim pitch (-90..90 deg, up positive). */
+	/** Aim pitch (deg, up positive): where the character looks, plus the weapon's aim pose offset. */
 	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Locomotion")
 	float AimPitch = 0.f;
 
@@ -235,6 +237,15 @@ private:
 	void UpdateBlendDirection(bool bMoving, float DeltaSeconds);
 	void UpdateSprintLean(float DeltaSeconds);
 	void UpdateClipWarps(bool bMoving, float DeltaSeconds);
+	/** Adds the held weapon's aim pose offsets to AimPitch and TorsoTwistYaw. */
+	void UpdateAimPose(const ACoralisCharacterBase& Character, float DeltaSeconds);
+
+	/** The torso twist toward the look direction, without the aim pose offset. */
+	float LookTwistYaw = 0.f;
+
+	/** How much of the aimed and of the hip offsets applies right now (0..1). */
+	float AdsPoseAlpha = 0.f;
+	float HipPoseAlpha = 0.f;
 
 	/** Last travel direction relative to the body while moving (held while stopping). */
 	float LastTravelDirection = 0.f;

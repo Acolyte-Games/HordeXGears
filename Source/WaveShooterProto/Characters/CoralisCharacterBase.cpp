@@ -4,9 +4,12 @@
 
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Audio/CoralisFootstepComponent.h"
+#include "Audio/CoralisWeaponAudioComponent.h"
 #include "Combat/CoralisHealthComponent.h"
 #include "Combat/CoralisWeaponComponent.h"
 #include "Combat/CoralisWeaponSettings.h"
+#include "Combat/CoralisWeaponVisualComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Core/CoralisGameplayTags.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -49,6 +52,9 @@ ACoralisCharacterBase::ACoralisCharacterBase(const FObjectInitializer& ObjectIni
 
 	Weapon = CreateDefaultSubobject<UCoralisWeaponComponent>(TEXT("Weapon"));
 	Health = CreateDefaultSubobject<UCoralisHealthComponent>(TEXT("Health"));
+	WeaponVisual = CreateDefaultSubobject<UCoralisWeaponVisualComponent>(TEXT("WeaponVisual"));
+	WeaponAudio = CreateDefaultSubobject<UCoralisWeaponAudioComponent>(TEXT("WeaponAudio"));
+	Footsteps = CreateDefaultSubobject<UCoralisFootstepComponent>(TEXT("Footsteps"));
 }
 
 void ACoralisCharacterBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

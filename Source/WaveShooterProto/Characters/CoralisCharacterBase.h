@@ -8,9 +8,12 @@
 #include "GameplayTagContainer.h"
 #include "CoralisCharacterBase.generated.h"
 
+class UCoralisFootstepComponent;
 class UCoralisHealthComponent;
 class UCoralisMovementComponent;
+class UCoralisWeaponAudioComponent;
 class UCoralisWeaponComponent;
+class UCoralisWeaponVisualComponent;
 
 /** Movement state other machines need for animation. Owning client and server run the real simulation instead. */
 USTRUCT(BlueprintType)
@@ -151,6 +154,18 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Coralis|Weapon")
 	TObjectPtr<UCoralisWeaponComponent> Weapon;
+
+	/** The weapon's model in the hands. Cosmetic. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Coralis|Weapon")
+	TObjectPtr<UCoralisWeaponVisualComponent> WeaponVisual;
+
+	/** The weapon's sounds. Cosmetic. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Coralis|Weapon")
+	TObjectPtr<UCoralisWeaponAudioComponent> WeaponAudio;
+
+	/** The footsteps. Cosmetic. Give it footstep settings to be heard. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Coralis|Movement")
+	TObjectPtr<UCoralisFootstepComponent> Footsteps;
 
 	/** Plays the roll animation from the movement settings. Override in Blueprint to replace. */
 	UFUNCTION(BlueprintNativeEvent, Category = "Coralis|Movement")

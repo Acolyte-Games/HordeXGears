@@ -7,7 +7,8 @@
 #include "Engine/EngineTypes.h"
 #include "CoralisWeaponSettings.generated.h"
 
-class USoundBase;
+class UCoralisWeaponSoundSet;
+class UCoralisWeaponVisualSettings;
 
 /**
  * All tunables for one heat weapon. The weapon reads only from here, so designers tune without touching code.
@@ -131,10 +132,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Recoil", meta = (ClampMin = "0"))
 	float AimRecoilScale = 0.7f;
 
-	// --- Placeholder effects ---
+	// --- Look and sound ---
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effects")
-	TObjectPtr<USoundBase> FireSound;
+	/** The model in the hands and where it sits. Empty = no model. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look and Sound")
+	TObjectPtr<UCoralisWeaponVisualSettings> Visual;
+
+	/** Every sound the weapon makes. Empty = silent. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look and Sound")
+	TObjectPtr<UCoralisWeaponSoundSet> Sounds;
+
+	// --- Placeholder effects ---
 
 	/** Placeholder tracer line, development builds only. 0 = none. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effects", meta = (ClampMin = "0", Units = "Seconds"))
