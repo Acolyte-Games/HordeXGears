@@ -88,6 +88,14 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Crouch")
 	float CrouchPlayRate = 1.f;
 
+	/** Counter-turn at both clavicles, so the arms and the weapon stay level while the spine is hunched. */
+	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Crouch")
+	FRotator CrouchHunchArmRotator = FRotator::ZeroRotator;
+
+	/** Turn at the neck that lifts the face back up while the spine is hunched. */
+	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Crouch")
+	FRotator CrouchHunchNeckRotator = FRotator::ZeroRotator;
+
 	/** Torso twist toward the look direction (yaw, deg). Standing it covers the gap until the legs catch up. */
 	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Aim")
 	float TorsoTwistYaw = 0.f;
@@ -100,7 +108,7 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Sprint")
 	float SprintLeanAlpha = 0.f;
 
-	/** Forward bend applied to each spine bone in the lean chain right now (deg) = SprintLeanAlpha * SprintLeanDegreesPerBone. */
+	/** Forward bend applied to each spine bone in the lean chain right now (deg): the sprint lean plus the crouch hunch. */
 	UPROPERTY(BlueprintReadOnly, Category = "Coralis|Sprint")
 	float SprintLeanBoneRoll = 0.f;
 
@@ -186,6 +194,25 @@ protected:
 	/** Speed at which the crouch walk fully replaces the crouch idle (cm/s). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Crouch", meta = (ClampMin = "1", Units = "CentimetersPerSecond"))
 	float CrouchFullWalkSpeed = 100.f;
+
+	/**
+	 * Hunch while crouched and still: forward bend per bone for spine_01..spine_03 (deg), so the torso bends three
+	 * times this much. It keeps the head below cover. 0 = no hunch. Blends with the crouch blend times.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Crouch", meta = (ClampMin = "0", ClampMax = "30", Units = "Degrees"))
+	float CrouchHunchIdleDegrees = 16.f;
+
+	/** The same while crouch walking, which carries the head higher than the crouch idle does. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Crouch", meta = (ClampMin = "0", ClampMax = "30", Units = "Degrees"))
+	float CrouchHunchWalkDegrees = 20.f;
+
+	/** How much of the torso bend is taken back at the shoulders: 1 = the weapon stays level, 0 = it tips down with the torso. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Crouch", meta = (ClampMin = "0", ClampMax = "1"))
+	float CrouchHunchArmLevel = 1.f;
+
+	/** How far the neck lifts the face back up at a full hunch (deg). More looks further ahead but raises the head. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Crouch", meta = (ClampMin = "0", ClampMax = "60", Units = "Degrees"))
+	float CrouchHunchNeckDegrees = 15.f;
 
 	/** Largest torso twist toward the look direction (deg). Beyond it the legs turn (see movement Idle Torso Turn Limit). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Coralis|Aim", meta = (ClampMin = "0", ClampMax = "180", Units = "Degrees"))
@@ -287,6 +314,9 @@ private:
 	float ClipDirection = 0.f;
 
 	float SprintLeanLinear = 0.f;
+
+	/** How far into the crouch hunch the pose is, 0..1, before easing. */
+	float CrouchHunchLinear = 0.f;
 
 	bool bHadCardinal = false;
 	bool bHadBlendDirection = false;

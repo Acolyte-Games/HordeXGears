@@ -202,6 +202,17 @@ void UCoralisAnimInstance::UpdateCrouch(float DeltaSeconds)
 	const float WalkRate = FMath::Clamp(LocoSpeed / FMath::Max(CrouchClipSpeed, 1.f), MinLocoPlayRate, MaxLocoPlayRate);
 	CrouchPlayRate = FMath::Lerp(1.f, WalkRate, CrouchWalkWeight);
 
+	const float HunchTime = bCrouchPose ? CrouchBlendInTime : CrouchBlendOutTime;
+	const float HunchTarget = bCrouchPose ? 1.f : 0.f;
+	CrouchHunchLinear = HunchTime > 0.f ? FMath::FInterpConstantTo(CrouchHunchLinear, HunchTarget, DeltaSeconds, 1.f / HunchTime) : HunchTarget;
+	const float HunchAlpha = FMath::SmoothStep(0.f, 1.f, CrouchHunchLinear);
+	const float HunchPerBone = HunchAlpha * FMath::Lerp(CrouchHunchIdleDegrees, CrouchHunchWalkDegrees, CrouchWalkWeight);
+	// The graph bends spine_01..spine_03 by SprintLeanBoneRoll (already set from the sprint lean this frame).
+	SprintLeanBoneRoll += HunchPerBone;
+	constexpr float BentSpineBones = 3.f;
+	CrouchHunchArmRotator = FRotator(0.f, 0.f, -BentSpineBones * HunchPerBone * CrouchHunchArmLevel);
+	CrouchHunchNeckRotator = FRotator(0.f, 0.f, -HunchAlpha * CrouchHunchNeckDegrees);
+
 	if (LocoSpeed <= MoveSpeedThreshold)
 	{
 		// The last direction is held while stopping; the next start picks fresh.

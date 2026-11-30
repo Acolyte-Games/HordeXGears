@@ -202,6 +202,16 @@ by script are only used after the asset has been opened in its editor and saved.
 | Crouch Blend In Time / Out Time | 0.2 s / 0.2 s | Blend into and out of the crouch pose. |
 | Crouch Clip Speed | 210 cm/s | Speed the crouch walks are made for; their play rate follows your actual speed, within Min / Max Loco Play Rate. |
 | Crouch Full Walk Speed | 100 cm/s | From this speed up the walk plays fully; below it, it blends with the crouch idle. |
+| Crouch Hunch Idle Degrees | 16° | Hunch while still: forward bend on each of spine_01..03 (48° total), so the head stays below cover. 0 = no hunch. |
+| Crouch Hunch Walk Degrees | 20° | The same while crouch walking (60° total), which carries the head higher. |
+| Crouch Hunch Arm Level | 1 | Share of the bend taken back at the shoulders. 1 = the weapon stays level, 0 = it tips down with the torso. |
+| Crouch Hunch Neck Degrees | 15° | Lifts the face back up at a full hunch. More looks further ahead but raises the head. |
+
+The hunch blends with the crouch blend times and moves the bone hit zones with it; the capsule and the shot origin stay
+as they are. Built cover is 100 cm tall: with these values the top of the head works out at most about 81 cm above the
+feet when still and aiming, 94 cm when still hip-holding, and 97 cm crouch walking. That is calculated from the clips
+with a level aim, not measured in game; aiming up lifts the head. The hunch also carries the head forward (up to about 80 cm ahead of the capsule's middle), so right up
+against cover it can poke into the barrier. Lower values reduce that and raise the head.
 
 The anim Blueprint also has **Root Motion Mode = Ignore Root Motion** (rolls are driven by code, not the animation). Leave it.
 
