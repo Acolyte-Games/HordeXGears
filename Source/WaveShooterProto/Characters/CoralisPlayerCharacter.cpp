@@ -82,6 +82,18 @@ void ACoralisPlayerCharacter::Respawn()
 	Destroy();
 }
 
+void ACoralisPlayerCharacter::ReleaseHeldInput()
+{
+	LastMoveInput = FVector2D::ZeroVector;
+	EvadePressTime = -1.0;
+	bEvadeHeldIntoSprint = false;
+	bSprintHeld = false;
+	SetSprinting(false);
+	SetAiming(false);
+	GetWeapon()->StopFire();
+	Building->SetBuilding(false);
+}
+
 void ACoralisPlayerCharacter::NotifyControllerChanged()
 {
 	Super::NotifyControllerChanged();
