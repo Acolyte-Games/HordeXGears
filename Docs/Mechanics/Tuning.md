@@ -905,3 +905,32 @@ next wave or restart, and a note for a player waiting to return.
 | Style > Title / Remaining Text | WAVE {0} / Enemies remaining: {0} |
 | Style > First Wave / Next Wave Text | First wave in {0} / Wave cleared. Next wave in {0} |
 | Style > Restart / Waiting Text | Run lost. Restarting in {0} / You return when the wave is cleared |
+
+## Menus (`Content/Mechanics/DA_Menus`)
+
+The main menu and pause menu widgets are `WBP_MainMenu` and `WBP_PauseMenu` in `Content/UI`, used as they are. Our code
+shows them, finds their buttons **by name** and takes those buttons over: whatever the widget itself does on a click of
+a taken-over button is removed. Renaming one of these buttons breaks its link (a warning goes to the log); change the
+name in `DA_Menus` to match. Options, Settings and Controls are not hooked up to anything of ours.
+
+- The game starts in `Content/Mechanics/Maps/Lvl_CoralisMainMenu` (Project Settings > Maps & Modes > Game Default Map).
+  The **MainMenu** actor in that map shows the menu.
+- A map gets the pause menu from a **Coralis Pause Menu** actor with `DA_Menus` in its Settings. `Lvl_CoreLoop` has one
+  (**PauseMenu_CoreLoop**).
+- Keys: `Content/Mechanics/Input/IMC_Coralis_Menu` (P, Escape, gamepad Menu/Start). In the editor, Escape stops the play
+  session, so test with P. `IA_Coralis_Pause` needs **Trigger When Paused** on.
+- Alone, the game pauses while the menu is open. With two or more players nothing pauses: the player with the menu open
+  stands still, can still be hurt, and the others play on. If someone joins a paused game, it should resume.
+- Opening the menu lets go of held fire, aim, sprint and build mode.
+- There is no menu for hosting or joining a game. If the host goes to the main menu, connected players are sent to the
+  main menu too.
+
+| Setting | Now | What it does |
+|---|---|---|
+| Pause Menu Class / Main Menu Class | WBP_PauseMenu / WBP_MainMenu | The widgets shown. |
+| Pause Action, Pause Mapping Context, Priority | IA_Coralis_Pause, IMC_Coralis_Menu, 10 | What opens and closes the pause menu. |
+| Continue / Main Menu Button Name | Btn_Continue / Btn_MainMenu | Pause menu buttons. Continue also gets the keyboard and gamepad focus. |
+| Play / Quit Button Name | Btn_Play / Btn_Quit | Main menu buttons. |
+| Play Level / Main Menu Level | Lvl_CoreLoop / Lvl_CoralisMainMenu | Where Play and Main Menu go. |
+| Pause When Alone | on | Off = the game never pauses. |
+| Pause Menu Z Order / Main Menu Z Order | 100 / 0 | Higher is drawn on top. |

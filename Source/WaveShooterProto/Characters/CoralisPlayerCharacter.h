@@ -55,6 +55,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Coralis|Stance")
 	bool bSwitchHandsWithShoulder = true;
 
+	/** Lets go of everything the player may be holding down, for when input is taken away, such as by a menu. */
+	UFUNCTION(BlueprintCallable, Category = "Coralis|Input")
+	void ReleaseHeldInput();
+
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void NotifyControllerChanged() override;
 
